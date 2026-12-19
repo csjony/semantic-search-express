@@ -1,0 +1,16 @@
+# LiteLLM proxy: one OpenAI-compatible endpoint in front of any provider. The app only
+# knows the proxy's address; provider keys stay here, read from the environment.
+# Fill in the model ids you use; see https://docs.litellm.ai for the provider prefixes.
+model_list:
+  - model_name: chat
+    litellm_params:
+      model: anthropic/<your-model-id>
+      api_key: os.environ/ANTHROPIC_API_KEY
+  - model_name: embeddings
+    litellm_params:
+      model: openai/<your-embedding-model-id>
+      api_key: os.environ/OPENAI_API_KEY
+
+litellm_settings:
+  # Hard cap per request, so one long answer can't run up the bill.
+  max_tokens: 1000

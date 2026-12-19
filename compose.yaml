@@ -1,0 +1,30 @@
+services:
+  chroma:
+    image: chromadb/chroma:latest
+    volumes: ["chroma-data:/data"]
+
+  # Optional: start with `docker compose --profile litellm up`.
+  litellm:
+    image: ghcr.io/berriai/litellm:main-stable
+    profiles: ["litellm"]
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    volumes: ["./litellm/config.yaml:/app/config.yaml:ro"]
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+
+  app:
+    build: .
+    ports: ["3000:3000"]
+    environment:
+      CHROMA_HOST: chroma
+      CHROMA_PORT: "8000"
+      EMBEDDINGS: ${EMBEDDINGS:-local}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-}
+    depends_on: [chroma]
+
+volumes:
+  chroma-data:

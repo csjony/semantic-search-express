@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Document search</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body class="bg-slate-50 text-slate-900 antialiased">
+  <main class="mx-auto max-w-3xl px-4 py-10 space-y-8">
+    <header>
+      <h1 class="text-2xl font-semibold">Document search</h1>
+      <p class="text-slate-600">Add documents, then search them by meaning or ask a question and get an answer with sources.</p>
+    </header>
+
+    <section class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200 space-y-3">
+      <h2 class="font-medium">Ask or search</h2>
+      <form id="ask-form" class="flex gap-2">
+        <input id="question" name="question" required maxlength="1000" placeholder="What is the refund policy?"
+          class="flex-1 rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+        <button name="mode" value="ask" class="rounded-lg bg-indigo-600 px-4 py-2 font-medium text-white hover:bg-indigo-700">Ask</button>
+        <button name="mode" value="search" class="rounded-lg bg-white px-4 py-2 font-medium ring-1 ring-slate-300 hover:bg-slate-50">Search</button>
+      </form>
+      <div id="answer" class="hidden rounded-lg bg-indigo-50 p-4 whitespace-pre-wrap"></div>
+      <ol id="results" class="space-y-3"></ol>
+    </section>
+
+    <section class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200 space-y-3">
+      <h2 class="font-medium">Add a document</h2>
+      <form id="doc-form" class="space-y-2">
+        <input name="title" required maxlength="200" placeholder="Title"
+          class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+        <textarea name="text" required rows="6" placeholder="Paste the text"
+          class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+        <button class="rounded-lg bg-slate-900 px-4 py-2 font-medium text-white hover:bg-slate-700">Add</button>
+        <span id="doc-status" class="text-sm text-slate-600"></span>
+      </form>
+    </section>
+  </main>
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

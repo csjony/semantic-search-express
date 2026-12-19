@@ -1,0 +1,31 @@
+import { z } from "zod";
+
+const schema = z.object({
+  PORT: z.coerce.number().int().default(3000),
+  CHROMA_HOST: z.string().default("localhost"),
+  CHROMA_PORT: z.coerce.number().int().default(8000),
+  CHROMA_SSL: z.stringbool().default(false),
+  CHROMA_COLLECTION: z.string().default("documents"),
+
+  // Any OpenAI-compatible gateway: a LiteLLM proxy (e.g. http://localhost:4000/v1) or
+  // OpenRouter (https://openrouter.ai/api/v1). Only the gateway holds provider keys.
+  LLM_BASE_URL: z.url().optional(),
+  LLM_API_KEY: z.string().optional(),
+  LLM_MODEL: z.string().optional(),
+  EMBEDDING_MODEL: z.string().optional(),
+  // "local" uses a built-in hashing embedder: no API calls, good for tests and demos.
+  EMBEDDINGS: z.enum(["gateway", "local"]).default("gateway"),
+
+  // Chunks farther than this from the question don't count as an answer source.
+  MAX_DISTANCE: z.coerce.number().positive().default(0.8),
+});
+
+export type Config = z.infer<typeof schema>;
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const config = schema.parse(env);
+  if (config.EMBEDDINGS === "gateway" && (!config.LLM_BASE_URL || !config.EMBEDDING_MODEL)) {
+    throw new Error("Set LLM_BASE_URL and EMBEDDING_MODEL, or EMBEDDINGS=local.");
+  }
+  return config;
+}
