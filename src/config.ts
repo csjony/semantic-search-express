@@ -23,7 +23,9 @@ const schema = z.object({
 export type Config = z.infer<typeof schema>;
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const config = schema.parse(env);
+  // Compose passes unset variables as empty strings; treat those as not set.
+  const set = Object.fromEntries(Object.entries(env).filter(([, value]) => value !== ""));
+  const config = schema.parse(set);
   if (config.EMBEDDINGS === "gateway" && (!config.LLM_BASE_URL || !config.EMBEDDING_MODEL)) {
     throw new Error("Set LLM_BASE_URL and EMBEDDING_MODEL, or EMBEDDINGS=local.");
   }
