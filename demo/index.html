@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>semantic-search-express: document search and RAG answers with ChromaDB</title>
+<meta name="description" content="Document search and question answering with Express, TypeScript, ChromaDB and Tailwind CSS, with models reached through LiteLLM or OpenRouter.">
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="./">semantic-search-express <small>search and RAG</small></a>
+  <nav><a href="https://github.com/csjony/semantic-search-express">Source on GitHub</a></nav>
+</div></header>
+<main class="wrap">
+  <section class="hero">
+    <h1>Search your documents, and get answers that cite them.</h1>
+    <p>Add documents and the server splits them into chunks, stores their embeddings in ChromaDB, and finds the closest chunks to any question. Ask, and only those chunks go to the model as numbered sources, so answers cite them. If nothing is close enough, the model isn't called at all. Models are reached through LiteLLM or OpenRouter, so changing provider is a setting.</p>
+    <div class="chips"><span class="chip">TypeScript</span><span class="chip">Express</span><span class="chip">ChromaDB</span><span class="chip">RAG</span><span class="chip">LiteLLM, OpenRouter</span><span class="chip">Tailwind CSS</span><span class="chip">Vitest</span><span class="chip">Docker</span></div>
+  </section>
+  <section>
+    <p class="muted">CI starts the app and ChromaDB, adds four short help-center documents through the API, and searches them in the page. This run uses the built-in offline embedder, which matches words rather than meaning and needs no API key; with an embedding model behind LiteLLM the same search matches meaning, and the Ask button writes cited answers.</p>
+    <div class="shots">
+      <figure><img src="shots/search-refund.png" alt="Search results for refunds"><figcaption>"refund after 30 days": the closest chunks, with their distance</figcaption></figure>
+      <figure><img src="shots/search-delivery.png" alt="Search results for delivery"><figcaption>"how long does delivery take"</figcaption></figure>
+    </div>
+  </section>
+</main>
+<footer class="wrap">semantic-search-express is a portfolio project by Md. Jamshedul Hoque, built with AI-assisted engineering.</footer>
+</body>
+</html>

@@ -1,0 +1,46 @@
+name: Demo site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Start the app and ChromaDB (offline embeddings, no API key)
+        run: |
+          docker compose up -d chroma
+          sleep 8
+          docker compose up -d --build app
+          for i in $(seq 1 60); do curl -fs localhost:3000/healthz && break; sleep 2; done
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Screenshots
+        run: |
+          npm i --no-save playwright@1.63.0
+          npx playwright install --with-deps chromium
+          mkdir -p site/shots
+          node .github/scripts/shots.mjs http://localhost:3000 demo/docs.json site/shots
+      - if: failure()
+        run: docker compose logs --tail 60
+      - name: Publish to GitHub Pages
+        if: github.ref == 'refs/heads/main'
+        run: |
+          cp demo/index.html demo/demo.css site/
+          cd site
+          touch .nojekyll
+          git init -q -b gh-pages
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898283+github-actions[bot]@users.noreply.github.com" commit -qm "Demo site for ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" gh-pages

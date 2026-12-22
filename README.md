@@ -2,6 +2,8 @@
 
 Document search and question answering. You add documents; it splits them into chunks, stores their embeddings in **ChromaDB**, and lets you search by meaning or ask a question and get an answer with numbered sources (**RAG**). The server is **Express** with TypeScript, the page is styled with **Tailwind CSS**, and models are reached through **LiteLLM** or **OpenRouter**, so switching provider is a config change.
 
+**[See it working](https://csjony.github.io/semantic-search-express/)**: CI starts the app and ChromaDB, adds sample documents and searches them (offline embeddings, no API key).
+
 > Portfolio project, built with AI-assisted engineering.
 
 ## What it shows
