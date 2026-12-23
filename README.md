@@ -1,10 +1,46 @@
-# semantic-search-express
+<div align="center">
 
-Document search and question answering. You add documents; it splits them into chunks, stores their embeddings in **ChromaDB**, and lets you search by meaning or ask a question and get an answer with numbered sources (**RAG**). The server is **Express** with TypeScript, the page is styled with **Tailwind CSS**, and models are reached through **LiteLLM** or **OpenRouter**, so switching provider is a config change.
+# Document search
 
-**[Try it](https://csjony.github.io/semantic-search-express/)**: search a made-up shop's help center in your browser, see whether the app would call the model and the exact prompt it would send, and see how each document was split. CI loads the documents into the app and ChromaDB, then the page re-embeds every chunk with the same offline embedder and checks that it ranks each sample search exactly as ChromaDB did.
+**Search documents by meaning and get answers with numbered sources: Express, ChromaDB and RAG, with models through LiteLLM or OpenRouter.**
 
-> Portfolio project, built with AI-assisted engineering.
+<p><a href="https://csjony.github.io/semantic-search-express/"><img alt="Try it" src="https://img.shields.io/badge/Try%20it-in%20your%20browser-1e293b?style=for-the-badge"></a></p>
+
+<p><a href="https://github.com/csjony/semantic-search-express/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/csjony/semantic-search-express/actions/workflows/ci.yml/badge.svg"></a>
+<a href="https://github.com/csjony/semantic-search-express/actions/workflows/pages.yml"><img alt="Demo site build" src="https://github.com/csjony/semantic-search-express/actions/workflows/pages.yml/badge.svg"></a><br>
+<img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white">
+<img alt="Express" src="https://img.shields.io/badge/Express-000000?style=flat-square&logo=express&logoColor=white">
+<img alt="ChromaDB" src="https://img.shields.io/badge/ChromaDB-FF6446?style=flat-square">
+<img alt="Tailwind CSS" src="https://img.shields.io/badge/Tailwind%20CSS-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white">
+<img alt="Vitest" src="https://img.shields.io/badge/Vitest-6E9F18?style=flat-square&logo=vitest&logoColor=white">
+<img alt="license MIT" src="https://img.shields.io/badge/license%20MIT-64748b?style=flat-square"></p>
+
+</div>
+
+> Portfolio project, built with AI-assisted engineering. I designed it, reviewed every file and can walk through any part of it.
+
+![Document search walkthrough: searching the library, the answer with sources, a document's chunks and the in-browser demo](docs/walkthrough.gif)
+
+The demo searches a made-up shop's help center in your browser and shows whether the app would call the model and the exact prompt it would send. CI loads the documents into the app and ChromaDB, and checks the page ranks them the same way.
+
+## For reviewers
+
+**What it shows, in 30 seconds**
+
+- A complete RAG path: chunking with overlap, embeddings in ChromaDB, retrieval and a prompt that forces numbered citations.
+- Answering only when the sources support it: when nothing is close enough, the model isn't called, so it can't make something up.
+- Provider-independent model access through LiteLLM or OpenRouter.
+- Tests for chunking, embeddings, prompts and the API.
+
+**Code worth reading**
+
+| File | Why |
+| --- | --- |
+| [`src/chunk.ts`](src/chunk.ts) | Splitting text into overlapping chunks on paragraph and sentence boundaries |
+| [`src/store.ts`](src/store.ts) | ChromaDB storage and filtered search |
+| [`src/rag.ts`](src/rag.ts#L43) | The prompt with numbered sources, and when to skip the model |
+| [`src/embeddings.ts`](src/embeddings.ts) | The offline embedder used in tests and the demo |
+| [`src/app.ts`](src/app.ts) | The Express API |
 
 ## What it shows
 
