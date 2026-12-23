@@ -1,29 +1,40 @@
-// Loads sample documents through the API, then searches them in the page and saves screenshots.
-// Usage: node shots.mjs <app-url> <docs.json> <out-dir>
-import { readFileSync } from 'node:fs';
-import { chromium } from 'playwright';
+// Screenshots of the running app (documents already added by demo/build.ts), then checks
+// the built demo page in a real browser: it must rank every sample search the way
+// ChromaDB did.
+//   node shots.mjs <app url> <demo url> <out dir>
+import { chromium } from "playwright";
 
-const [base, docsFile, out] = process.argv.slice(2);
-for (const doc of JSON.parse(readFileSync(docsFile, 'utf8'))) {
-  const r = await fetch(new URL('/api/documents', base), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(doc) });
-  if (!r.ok) throw new Error(`add ${doc.title}: ${r.status} ${await r.text()}`);
-}
-
+const [base, demo, out] = process.argv.slice(2);
 const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 });
 const errors = [];
-page.on('pageerror', (e) => errors.push(e.message));
-await page.goto(base);
 
-async function search(q, file) {
-  await page.locator('#question').fill(q);
-  await page.getByRole('button', { name: 'Search' }).click();
-  await page.locator('#results li').first().waitFor();
-  await page.waitForTimeout(300);
-  await page.screenshot({ path: `${out}/${file}`, fullPage: true });
-}
-await search('refund after 30 days', 'search-refund.png');
-await search('how long does delivery take', 'search-delivery.png');
+const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
+page.on("pageerror", (e) => errors.push(e.message));
+await page.goto(base);
+await page.waitForFunction(() => document.body.dataset.ready === "1");
+await page.locator("#question").fill("How long do refunds take?");
+await page.getByRole("button", { name: "Search" }).click();
+await page.locator("#results li").first().waitFor();
+await page.screenshot({ path: `${out}/search.png` });
+
+await page.locator("#results li").first().getByRole("button").first().click();
+await page.locator("#viewer").waitFor();
+await page.waitForTimeout(600);
+await page.locator("#viewer").screenshot({ path: `${out}/document.png` });
+
+const d = await browser.newPage({ viewport: { width: 1280, height: 900 }, colorScheme: "dark" });
+d.on("pageerror", (e) => errors.push(e.message));
+await d.goto(demo);
+await d.waitForFunction(() => document.body.dataset.ready === "1", null, { timeout: 60_000 });
+const parity = await d.evaluate(() => document.body.dataset.parity);
+const [ok, total] = parity.split("/").map(Number);
+if (ok !== total) throw new Error(`the page ranked ${parity} searches like ChromaDB`);
+await d.locator("#try").screenshot({ path: `${out}/demo-search.png` });
+await d.getByRole("button", { name: "What is the capital of Peru?" }).click();
+await d.locator(".gate.no").waitFor();
+await d.locator("#doctabs button", { hasText: "Warranty and repairs" }).click();
+await d.locator("#chunks").screenshot({ path: `${out}/demo-chunks.png` });
+console.log(`demo page ranked ${parity} searches like ChromaDB`);
 
 await browser.close();
-if (errors.length) { console.error(errors.join('\n')); process.exit(1); }
+if (errors.length) { console.error(errors.join("\n")); process.exit(1); }

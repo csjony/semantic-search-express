@@ -6,37 +6,86 @@
   <title>Document search</title>
   <link rel="stylesheet" href="/app.css">
 </head>
-<body class="bg-slate-50 text-slate-900 antialiased">
-  <main class="mx-auto max-w-3xl px-4 py-10 space-y-8">
-    <header>
-      <h1 class="text-2xl font-semibold">Document search</h1>
-      <p class="text-slate-600">Add documents, then search them by meaning or ask a question and get an answer with sources.</p>
-    </header>
+<body class="min-h-screen bg-slate-50 text-slate-900 antialiased">
+  <header class="border-b border-slate-200 bg-white">
+    <div class="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3">
+      <span class="grid h-8 w-8 place-items-center rounded-lg bg-indigo-600 font-bold text-white" aria-hidden="true">S</span>
+      <h1 class="text-lg font-semibold">Document search</h1>
+      <span id="mode" class="ml-auto rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-600"></span>
+    </div>
+  </header>
 
-    <section class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200 space-y-3">
-      <h2 class="font-medium">Ask or search</h2>
-      <form id="ask-form" class="flex gap-2">
-        <input id="question" name="question" required maxlength="1000" placeholder="What is the refund policy?"
-          class="flex-1 rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-        <button name="mode" value="ask" class="rounded-lg bg-indigo-600 px-4 py-2 font-medium text-white hover:bg-indigo-700">Ask</button>
-        <button name="mode" value="search" class="rounded-lg bg-white px-4 py-2 font-medium ring-1 ring-slate-300 hover:bg-slate-50">Search</button>
-      </form>
-      <div id="answer" class="hidden rounded-lg bg-indigo-50 p-4 whitespace-pre-wrap"></div>
-      <ol id="results" class="space-y-3"></ol>
-    </section>
+  <div class="mx-auto grid max-w-6xl gap-6 px-4 py-6 lg:grid-cols-[300px_minmax(0,1fr)]">
+    <aside class="space-y-4">
+      <section class="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
+        <div class="mb-3 flex items-center justify-between">
+          <h2 class="font-semibold">Library</h2>
+          <span id="lib-count" class="text-xs text-slate-500"></span>
+        </div>
+        <ul id="library" class="space-y-1"></ul>
+        <p id="lib-empty" class="hidden text-sm text-slate-500">No documents yet. Add one below.</p>
+      </section>
 
-    <section class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200 space-y-3">
-      <h2 class="font-medium">Add a document</h2>
-      <form id="doc-form" class="space-y-2">
-        <input name="title" required maxlength="200" placeholder="Title"
-          class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-        <textarea name="text" required rows="6" placeholder="Paste the text"
-          class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
-        <button class="rounded-lg bg-slate-900 px-4 py-2 font-medium text-white hover:bg-slate-700">Add</button>
-        <span id="doc-status" class="text-sm text-slate-600"></span>
-      </form>
-    </section>
-  </main>
+      <section class="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
+        <h2 class="mb-3 font-semibold">Add a document</h2>
+        <form id="doc-form" class="space-y-2">
+          <label class="block text-xs font-medium text-slate-600" for="doc-title">Title</label>
+          <input id="doc-title" name="title" required maxlength="200"
+            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <label class="block text-xs font-medium text-slate-600" for="doc-text">Text</label>
+          <textarea id="doc-text" name="text" required rows="5" placeholder="Paste text, or choose a .txt or .md file"
+            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+          <div class="flex items-center gap-2">
+            <label class="cursor-pointer rounded-lg px-3 py-1.5 text-sm ring-1 ring-slate-300 hover:bg-slate-50">
+              Choose file<input id="doc-file" type="file" accept=".txt,.md,text/plain,text/markdown" class="sr-only">
+            </label>
+            <button class="ml-auto rounded-lg bg-slate-900 px-4 py-1.5 text-sm font-medium text-white hover:bg-slate-700">Add</button>
+          </div>
+          <p id="doc-status" class="text-sm text-slate-600" role="status"></p>
+        </form>
+      </section>
+    </aside>
+
+    <main class="space-y-4">
+      <section class="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
+        <form id="ask-form" class="flex flex-wrap gap-2">
+          <label for="question" class="sr-only">Question or search</label>
+          <input id="question" name="question" required maxlength="1000" placeholder="Ask a question or search the documents"
+            class="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <button name="mode" value="search" class="rounded-lg bg-indigo-600 px-4 py-2 font-medium text-white hover:bg-indigo-700">Search</button>
+          <button id="ask-button" name="mode" value="ask" class="rounded-lg bg-white px-4 py-2 font-medium ring-1 ring-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">Ask</button>
+        </form>
+        <div class="mt-3 flex flex-wrap items-center gap-2 text-sm">
+          <span class="text-slate-500">Search in</span>
+          <select id="scope" class="rounded-lg border border-slate-300 px-2 py-1 text-sm">
+            <option value="">All documents</option>
+          </select>
+          <span id="ask-note" class="text-slate-500"></span>
+        </div>
+      </section>
+
+      <section id="answer" class="hidden rounded-xl bg-indigo-50 p-4 ring-1 ring-indigo-100">
+        <h2 class="mb-1 text-sm font-semibold text-indigo-900">Answer</h2>
+        <p id="answer-text" class="whitespace-pre-wrap"></p>
+      </section>
+
+      <p id="error" class="hidden rounded-lg bg-rose-50 p-3 text-sm text-rose-800 ring-1 ring-rose-200" role="alert"></p>
+
+      <section>
+        <p id="summary" class="mb-2 text-sm text-slate-500"></p>
+        <ol id="results" class="space-y-3"></ol>
+      </section>
+
+      <section id="viewer" class="hidden rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
+        <div class="mb-3 flex items-center gap-2">
+          <h2 id="viewer-title" class="font-semibold"></h2>
+          <span id="viewer-meta" class="text-sm text-slate-500"></span>
+          <button id="viewer-close" class="ml-auto rounded-lg px-3 py-1 text-sm ring-1 ring-slate-300 hover:bg-slate-50">Close</button>
+        </div>
+        <ol id="viewer-chunks" class="space-y-3"></ol>
+      </section>
+    </main>
+  </div>
   <script src="/app.js" type="module"></script>
 </body>
 </html>

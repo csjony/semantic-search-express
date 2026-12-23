@@ -91,6 +91,26 @@ describe("HTTP API", () => {
     expect(after.body.results.every((r: { title: string }) => r.title !== "Returns")).toBe(true);
   });
 
+  it("lists documents, returns one document's chunks and searches within it", async () => {
+    const app = createApp({ store, chat: null, maxDistance: 2, embeddings: "local" });
+    const info = await request(app).get("/api/info").expect(200);
+    expect(info.body).toEqual({ answers: false, embeddings: "local", maxDistance: 2 });
+
+    const { body } = await request(app).get("/api/documents").expect(200);
+    const titles = body.documents.map((d: { title: string }) => d.title);
+    expect(titles).toEqual(expect.arrayContaining(["Refund policy", "Shipping"]));
+    const shipping = body.documents.find((d: { title: string }) => d.title === "Shipping");
+    expect(shipping).toMatchObject({ chunks: 1, characters: expect.any(Number) });
+
+    const doc = await request(app).get(`/api/documents/${shipping.id}`).expect(200);
+    expect(doc.body.chunks[0].text).toMatch(/two business days/);
+    await request(app).get(`/api/documents/${"0".repeat(8)}-0000-4000-8000-${"0".repeat(12)}`).expect(404);
+
+    // A search limited to one document only returns that document, even for another's words.
+    const scoped = await request(app).get("/api/search").query({ q: "refund", doc: shipping.id }).expect(200);
+    expect(scoped.body.results.map((r: { title: string }) => r.title)).toEqual(["Shipping"]);
+  });
+
   it("validates input and sets security headers", async () => {
     const app = createApp({ store, chat: null, maxDistance: 2 });
     const bad = await request(app).post("/api/documents").send({ title: "" }).expect(400);
@@ -98,5 +118,17 @@ describe("HTTP API", () => {
     await request(app).get("/api/search").expect(400);
     await request(app).delete("/api/documents/not-a-uuid").expect(400);
     await request(app).post("/api/ask").send({ question: "anything?" }).expect(503);
+  });
+});
+
+describe("buildPrompt", () => {
+  it("numbers the sources in order and ends with the question", async () => {
+    const { buildPrompt, SYSTEM } = await import("../src/rag.js");
+    const p = buildPrompt("How long?", [
+      { title: "A", text: "one" },
+      { title: "B", text: "two" },
+    ]);
+    expect(p.system).toBe(SYSTEM);
+    expect(p.user).toBe("Sources:\n\n[1] A\none\n\n[2] B\ntwo\n\nQuestion: How long?");
   });
 });

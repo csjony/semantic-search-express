@@ -1,0 +1,83 @@
+// Builds the demo page from a running copy of the app (ChromaDB, offline embeddings):
+// adds the sample documents through the API, reads back how they were stored, and runs a
+// fixed set of searches. The page then repeats every search in the browser with the same
+// embedder and checks that it ranks the same passages ChromaDB did.
+//   npx tsx demo/build.ts <app url> <out dir>
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { chunkText } from "../src/chunk.js";
+import { buildPrompt, NO_ANSWER, SYSTEM } from "../src/rag.js";
+
+const [base = "http://localhost:3000", out = "site"] = process.argv.slice(2);
+const here = new URL(".", import.meta.url).pathname;
+mkdirSync(out, { recursive: true });
+
+async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(new URL(path, base), { headers: { "content-type": "application/json" }, ...init });
+  if (!res.ok) throw new Error(`${path}: ${res.status} ${await res.text()}`);
+  return (await res.json()) as T;
+}
+
+type Hit = { docId: string; title: string; chunk: number; text: string; distance: number };
+const QUERIES = [
+  "How long do refunds take?",
+  "Can I return a gift card?",
+  "Is delivery free?",
+  "How do I wash a down jacket?",
+  "I forgot my password",
+  "Can someone else collect my order?",
+  "Which size should I pick for a base layer?",
+  "Do you sell my data?",
+  "My zip broke after a year",
+  "What is the capital of Peru?",
+];
+
+async function main() {
+  const docs = JSON.parse(readFileSync(join(here, "docs.json"), "utf8")) as { title: string; text: string }[];
+  const before = await api<{ documents: { title: string }[] }>("/api/documents");
+  for (const doc of docs) {
+    if (before.documents.some((d) => d.title === doc.title)) continue;
+    await api("/api/documents", { method: "POST", body: JSON.stringify(doc) });
+  }
+
+  const info = await api<{ answers: boolean; embeddings: string; maxDistance: number }>("/api/info");
+  if (info.embeddings !== "local") throw new Error("The demo needs EMBEDDINGS=local.");
+  const { documents } = await api<{ documents: { id: string; title: string }[] }>("/api/documents");
+
+  const stored = [];
+  for (const d of documents) {
+    const doc = await api<{ title: string; chunks: { index: number; text: string }[] }>(`/api/documents/${d.id}`);
+    const source = docs.find((x) => x.title === doc.title)!;
+    // The chunks ChromaDB holds must be exactly what the app's chunker makes of the text.
+    const expected = chunkText(source.text).map((c) => c.text);
+    if (JSON.stringify(expected) !== JSON.stringify(doc.chunks.map((c) => c.text))) throw new Error(`chunks differ: ${doc.title}`);
+    stored.push({ id: d.id, title: doc.title, text: source.text, chunks: doc.chunks.map((c) => c.text) });
+  }
+  stored.sort((a, b) => docs.findIndex((x) => x.title === a.title) - docs.findIndex((x) => x.title === b.title));
+
+  const searches = [];
+  for (const q of QUERIES) {
+    const { results } = await api<{ results: Hit[] }>(`/api/search?${new URLSearchParams({ q, limit: "5" })}`);
+    const sources = results.filter((h) => h.distance <= info.maxDistance);
+    searches.push({
+      q,
+      chroma: results.map((h) => ({ docId: h.docId, chunk: h.chunk, distance: Number(h.distance.toFixed(6)) })),
+      // What /api/ask would send for this question, built by the app's own code.
+      prompt: sources.length ? buildPrompt(q, sources).user : null,
+    });
+  }
+
+  const data = {
+    built: new Date().toISOString(),
+    maxDistance: info.maxDistance,
+    system: SYSTEM,
+    noAnswer: NO_ANSWER,
+    documents: stored,
+    searches,
+  };
+  writeFileSync(join(out, "data.json"), JSON.stringify(data));
+  for (const f of ["index.html", "app.js", "demo.css"]) copyFileSync(join(here, f), join(out, f));
+  console.log(`wrote ${out}: ${stored.length} documents, ${stored.reduce((n, d) => n + d.chunks.length, 0)} chunks, ${searches.length} searches`);
+}
+
+void main();

@@ -12,6 +12,7 @@ const askBody = z.object({ question: z.string().trim().min(3).max(1_000) });
 const searchQuery = z.object({
   q: z.string().trim().min(1).max(500),
   limit: z.coerce.number().int().min(1).max(20).default(5),
+  doc: z.uuid().optional(),
 });
 
 /** A small fixed-window rate limit per IP; a shared store (Redis) would replace it at scale. */
@@ -33,7 +34,12 @@ function rateLimit(limit: number, windowMs: number) {
   };
 }
 
-export function createApp(deps: { store: DocumentStore; chat: Chat | null; maxDistance: number }) {
+export function createApp(deps: {
+  store: DocumentStore;
+  chat: Chat | null;
+  maxDistance: number;
+  embeddings?: "gateway" | "local";
+}) {
   const app = express();
   app.disable("x-powered-by");
   app.use((_req, res, next) => {
@@ -49,6 +55,22 @@ export function createApp(deps: { store: DocumentStore; chat: Chat | null; maxDi
     res.json({ status: "ok", chunks: await deps.store.count() });
   });
 
+  // What the page needs to know to explain itself: whether answers are on, and how search works.
+  app.get("/api/info", (_req, res) => {
+    res.json({ answers: !!deps.chat, embeddings: deps.embeddings ?? "gateway", maxDistance: deps.maxDistance });
+  });
+
+  app.get("/api/documents", async (_req, res) => {
+    res.json({ documents: await deps.store.listDocuments() });
+  });
+
+  app.get("/api/documents/:id", async (req, res) => {
+    const id = z.uuid().parse(req.params.id);
+    const doc = await deps.store.chunksOf(id);
+    if (!doc) return res.status(404).json({ error: "No document with that id." });
+    res.json({ id, ...doc });
+  });
+
   app.post("/api/documents", rateLimit(30, 60_000), async (req, res) => {
     const body = documentBody.parse(req.body);
     res.status(201).json(await deps.store.addDocument(body.title, body.text));
@@ -61,8 +83,8 @@ export function createApp(deps: { store: DocumentStore; chat: Chat | null; maxDi
   });
 
   app.get("/api/search", rateLimit(60, 60_000), async (req, res) => {
-    const { q, limit } = searchQuery.parse(req.query);
-    res.json({ results: await deps.store.search(q, limit) });
+    const { q, limit, doc } = searchQuery.parse(req.query);
+    res.json({ results: await deps.store.search(q, limit, doc) });
   });
 
   app.post("/api/ask", rateLimit(20, 60_000), async (req, res) => {

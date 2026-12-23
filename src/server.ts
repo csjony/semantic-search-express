@@ -17,7 +17,7 @@ const chroma = new ChromaClient({ host: config.CHROMA_HOST, port: config.CHROMA_
 const store = await DocumentStore.open(chroma, config.CHROMA_COLLECTION, embedder);
 const chat = gateway && config.LLM_MODEL ? new GatewayChat(gateway, config.LLM_MODEL) : null;
 
-const server = createApp({ store, chat, maxDistance: config.MAX_DISTANCE }).listen(config.PORT, () => {
+const server = createApp({ store, chat, maxDistance: config.MAX_DISTANCE, embeddings: config.EMBEDDINGS }).listen(config.PORT, () => {
   console.log(JSON.stringify({ event: "listening", port: config.PORT, embeddings: config.EMBEDDINGS, answers: !!chat }));
 });
 

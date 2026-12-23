@@ -11,7 +11,15 @@ export interface Hit {
   distance: number;
 }
 
-type ChunkMeta = { doc_id: string; title: string; chunk: number };
+export interface DocumentInfo {
+  id: string;
+  title: string;
+  chunks: number;
+  characters: number;
+  addedAt: string;
+}
+
+type ChunkMeta = { doc_id: string; title: string; chunk: number; added_at?: string };
 
 /** Documents in ChromaDB, one record per chunk, with cosine distance. */
 export class DocumentStore {
@@ -34,12 +42,13 @@ export class DocumentStore {
     const chunks = chunkText(text);
     if (chunks.length === 0) throw new Error("The document has no text.");
     const id = randomUUID();
+    const addedAt = new Date().toISOString();
     const embeddings = await this.embedder.embed(chunks.map((c) => `${title}\n${c.text}`));
     await this.collection.add({
       ids: chunks.map((c) => `${id}:${c.index}`),
       embeddings,
       documents: chunks.map((c) => c.text),
-      metadatas: chunks.map((c) => ({ doc_id: id, title, chunk: c.index }) satisfies ChunkMeta),
+      metadatas: chunks.map((c) => ({ doc_id: id, title, chunk: c.index, added_at: addedAt }) satisfies ChunkMeta),
     });
     return { id, chunks: chunks.length };
   }
@@ -48,11 +57,43 @@ export class DocumentStore {
     await this.collection.delete({ where: { doc_id: id } });
   }
 
-  async search(query: string, limit = 5): Promise<Hit[]> {
+  /** Every document, newest first. Reads chunk metadata only, which suits a library of
+   * thousands of chunks; a bigger one would keep documents in their own table. */
+  async listDocuments(): Promise<DocumentInfo[]> {
+    const res = await this.collection.get<ChunkMeta>({ include: ["metadatas", "documents"] });
+    const docs = new Map<string, DocumentInfo>();
+    res.metadatas.forEach((meta, i) => {
+      if (!meta) return;
+      const doc = docs.get(meta.doc_id) ?? {
+        id: meta.doc_id,
+        title: meta.title,
+        chunks: 0,
+        characters: 0,
+        addedAt: meta.added_at ?? "",
+      };
+      doc.chunks++;
+      doc.characters += res.documents[i]?.length ?? 0;
+      docs.set(meta.doc_id, doc);
+    });
+    return [...docs.values()].sort((a, b) => b.addedAt.localeCompare(a.addedAt) || a.title.localeCompare(b.title));
+  }
+
+  /** One document's chunks in order, as they were stored. */
+  async chunksOf(docId: string): Promise<{ title: string; chunks: { index: number; text: string }[] } | null> {
+    const res = await this.collection.get<ChunkMeta>({ where: { doc_id: docId }, include: ["metadatas", "documents"] });
+    if (res.ids.length === 0) return null;
+    const chunks = res.metadatas
+      .map((meta, i) => ({ index: meta?.chunk ?? i, text: res.documents[i] ?? "" }))
+      .sort((a, b) => a.index - b.index);
+    return { title: res.metadatas[0]?.title ?? "", chunks };
+  }
+
+  async search(query: string, limit = 5, docId?: string): Promise<Hit[]> {
     const [embedding] = await this.embedder.embed([query]);
     const res = await this.collection.query<ChunkMeta>({
       queryEmbeddings: [embedding!],
       nResults: limit,
+      ...(docId ? { where: { doc_id: docId } } : {}),
       include: ["documents", "metadatas", "distances"],
     });
     const hits: Hit[] = [];
