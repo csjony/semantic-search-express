@@ -102,3 +102,9 @@ details summary { cursor: pointer; color: var(--accent); font-size: 14px; margin
 .chunk .terms span { font: 11px var(--mono); padding: 1px 6px; border-radius: 4px; background: var(--bg); color: var(--muted); }
 .ok { color: var(--ok); } .bad { color: var(--err); }
 td.mono { white-space: nowrap; }
+
+#recorded .rec { border: 1px solid var(--line, #e5e7eb); border-left: 4px solid #16a34a; border-radius: 10px; padding: 10px 12px; margin: 12px 0 4px; }
+#recorded .rec.nf { border-left-color: #d97706; }
+#recorded .rhead { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+#recorded .rec p { margin: 6px 0 0; white-space: pre-line; }
+#recorded .cite { color: #2563eb; font-size: 11px; }

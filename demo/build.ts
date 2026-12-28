@@ -59,11 +59,20 @@ async function main() {
   for (const q of QUERIES) {
     const { results } = await api<{ results: Hit[] }>(`/api/search?${new URLSearchParams({ q, limit: "5" })}`);
     const sources = results.filter((h) => h.distance <= info.maxDistance);
+    // With a model behind the app (CI starts a small open one), the real /api/ask answer, recorded.
+    let recorded: { answer: string; grounded: boolean; seconds: number } | null = null;
+    if (info.answers) {
+      const started = performance.now();
+      const a = await api<{ answer: string; grounded: boolean }>("/api/ask", { method: "POST", body: JSON.stringify({ question: q }) });
+      recorded = { answer: a.answer, grounded: a.grounded, seconds: Number(((performance.now() - started) / 1000).toFixed(1)) };
+      console.log(`${recorded.seconds}s  ${q}`);
+    }
     searches.push({
       q,
       chroma: results.map((h) => ({ docId: h.docId, chunk: h.chunk, distance: Number(h.distance.toFixed(6)) })),
       // What /api/ask would send for this question, built by the app's own code.
       prompt: sources.length ? buildPrompt(q, sources).user : null,
+      recorded,
     });
   }
 
@@ -71,6 +80,7 @@ async function main() {
     built: new Date().toISOString(),
     maxDistance: info.maxDistance,
     system: SYSTEM,
+    model: info.answers ? (process.env.LLM_MODEL ?? null) : null,
     noAnswer: NO_ANSWER,
     documents: stored,
     searches,

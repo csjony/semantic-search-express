@@ -88,6 +88,20 @@ async function run(q) {
     $("gate").innerHTML = `<div class="gate no"><b>No model call</b>Nothing is within distance ${max}, so the app doesn't ask the model at all and replies: “${esc(data.noAnswer)}” That way it can't make an answer up.</div>`;
     $("prompt-box").hidden = true;
   }
+  showRecorded(q);
+}
+
+// The real /api/ask answer to a sample question, recorded in CI with a small open model.
+function showRecorded(q) {
+  const s = data.searches.find((x) => x.q === q.trim());
+  const r = s?.recorded;
+  if (!data.model) { $("recorded").innerHTML = ""; return; }
+  $("answer-note").innerHTML = r
+    ? `Recorded, not live: CI asked the running app this question with <code>${esc(data.model)}</code>, a small open model on the CI machine, so the page needs no API key. In production the app uses whatever model its gateway serves.`
+    : `Writing a new answer needs a model, so for your own question this page stops at the prompt. The sample questions above have answers recorded in CI.`;
+  if (!r) { $("recorded").innerHTML = ""; return; }
+  const text = esc(r.answer).replace(/\[(\d+)\]/g, '<sup class="cite">[$1]</sup>');
+  $("recorded").innerHTML = `<div class="rec${r.grounded ? "" : " nf"}"><div class="rhead"><b>${r.grounded ? "The app's answer" : "No answer from the sources"}</b><span class="muted small">${r.seconds} s</span></div><p>${text}</p></div>`;
 }
 
 function showDoc(i) {

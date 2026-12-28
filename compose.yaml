@@ -13,6 +13,13 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
 
+  # Optional: a small open model on this machine, OpenAI-compatible at http://ollama:11434/v1.
+  # CI uses it to record the demo page's answers without an API key.
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["ollama"]
+    volumes: ["ollama-models:/root/.ollama"]
+
   app:
     build: .
     ports: ["3000:3000"]
@@ -28,3 +35,4 @@ services:
 
 volumes:
   chroma-data:
+  ollama-models:
