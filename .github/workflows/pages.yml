@@ -18,20 +18,20 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Start a small open model for the recorded answers (optional)
-        # Qwen2.5 3B on Ollama, on the CI machine: no API key. If this fails the page
+        # Qwen2.5 7B on Ollama, on the CI machine: no API key. If this fails the page
         # still publishes, with search and prompts but no recorded answers.
         id: model
         continue-on-error: true
         timeout-minutes: 15
         run: |
           docker compose --profile ollama up -d ollama
-          docker compose exec -T ollama ollama pull qwen2.5:3b
+          docker compose exec -T ollama ollama pull qwen2.5:7b
           echo "ready=1" >> "$GITHUB_OUTPUT"
       - name: Start the app and ChromaDB (offline embeddings, no API key)
         env:
           LLM_BASE_URL: ${{ steps.model.outputs.ready == '1' && 'http://ollama:11434/v1' || '' }}
           LLM_API_KEY: ${{ steps.model.outputs.ready == '1' && 'ollama' || '' }}
-          LLM_MODEL: ${{ steps.model.outputs.ready == '1' && 'qwen2.5:3b' || '' }}
+          LLM_MODEL: ${{ steps.model.outputs.ready == '1' && 'qwen2.5:7b' || '' }}
         run: |
           docker compose up -d chroma
           sleep 8
@@ -42,7 +42,7 @@ jobs:
           node-version: 22
       - name: Load the sample documents and build the page from the app's answers
         env:
-          LLM_MODEL: ${{ steps.model.outputs.ready == '1' && 'qwen2.5:3b' || '' }}
+          LLM_MODEL: ${{ steps.model.outputs.ready == '1' && 'qwen2.5:7b' || '' }}
         run: npx --yes tsx@4 demo/build.ts http://localhost:3000 site
       - name: Check the page in a browser and take screenshots
         run: |
