@@ -17,7 +17,7 @@
 
 </div>
 
-> Portfolio project, built with AI-assisted engineering. I designed it, reviewed every file and can walk through any part of it.
+> Portfolio project, built with AI-assisted engineering..
 
 ![Document search walkthrough: searching the library, the answer with sources, a document's chunks and the in-browser demo](docs/walkthrough.gif)
 
