@@ -97,7 +97,7 @@ function showRecorded(q) {
   const r = s?.recorded;
   if (!data.model) { $("recorded").innerHTML = ""; return; }
   $("answer-note").innerHTML = r
-    ? `Recorded, not live: CI asked the running app this question with <code>${esc(data.model)}</code>, a small open model running on the CI machine's processor (this answer took ${r.seconds} s there; a hosted model answers in a second or two), so the page needs no API key. In production the app uses whatever model its gateway serves.`
+    ? `Recorded, not live: CI asked the running app this question with <code>${esc(data.model)}</code>, a small open model running on the CI machine's processor (this answer took ${r.seconds} s there, where a hosted model would be much quicker), so the page needs no API key. In production the app uses whatever model its gateway serves.`
     : `Writing a new answer needs a model, so for your own question this page stops at the prompt. The sample questions above have answers recorded in CI.`;
   if (!r) { $("recorded").innerHTML = ""; return; }
   const text = esc(r.answer).replace(/\[(\d+)\]/g, '<sup class="cite">[$1]</sup>');
