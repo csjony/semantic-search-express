@@ -97,11 +97,11 @@ function showRecorded(q) {
   const r = s?.recorded;
   if (!data.model) { $("recorded").innerHTML = ""; return; }
   $("answer-note").innerHTML = r
-    ? `Recorded, not live: CI asked the running app this question with <code>${esc(data.model)}</code>, a small open model on the CI machine, so the page needs no API key. In production the app uses whatever model its gateway serves.`
+    ? `Recorded, not live: CI asked the running app this question with <code>${esc(data.model)}</code>, a small open model running on the CI machine's processor (this answer took ${r.seconds} s there; a hosted model answers in a second or two), so the page needs no API key. In production the app uses whatever model its gateway serves.`
     : `Writing a new answer needs a model, so for your own question this page stops at the prompt. The sample questions above have answers recorded in CI.`;
   if (!r) { $("recorded").innerHTML = ""; return; }
   const text = esc(r.answer).replace(/\[(\d+)\]/g, '<sup class="cite">[$1]</sup>');
-  $("recorded").innerHTML = `<div class="rec${r.grounded ? "" : " nf"}"><div class="rhead"><b>${r.grounded ? "The app's answer" : "No answer from the sources"}</b><span class="muted small">${r.seconds} s</span></div><p>${text}</p></div>`;
+  $("recorded").innerHTML = `<div class="rec${r.grounded ? "" : " nf"}"><div class="rhead"><b>${r.grounded ? "The app's answer" : "No answer from the sources"}</b></div><p>${text}</p></div>`;
 }
 
 function showDoc(i) {
