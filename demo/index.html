@@ -3,76 +3,53 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Document search with ChromaDB and cited answers</title>
-<meta name="description" content="Document search and question answering with Express, TypeScript, ChromaDB and Tailwind CSS. Search a sample help center live in your browser.">
+<title>Ask a help center: answers that show their sources</title>
+<meta name="description" content="Ask a question and get an answer with numbered sources you can open, or a plain 'not in the documents'. Express, ChromaDB and RAG.">
+<link rel="preload" href="fonts/literata-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="demo.css">
-<style>
-  /* gallery */
-  .shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
-  .shots figure { margin: 0; }
-  .shots img { width: 100%; display: block; border-radius: 10px; border: 1px solid #e5e7eb; aspect-ratio: 16 / 10; object-fit: cover; object-position: top left; }
-  .shots figure.wide { grid-column: 1 / -1; }
-  .shots figure.wide img { aspect-ratio: auto; }
-  .shots a { display: block; }
-  .shots a:hover img { border-color: #2563eb; }
-  .shots .phones-head { grid-column: 1 / -1; margin: 10px 0 0; font-size: 15px; }
-  .shots .phones { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 240px)); gap: 16px; }
-  .shots .phones img { aspect-ratio: auto; }
-</style>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='16' fill='%23123b4a'/%3E%3Ctext x='16' y='22' font-size='17' font-family='Georgia' fill='%23ffd9c2' text-anchor='middle'%3E1%3C/text%3E%3C/svg%3E">
 </head>
 <body>
-<header class="top"><div class="wrap">
-  <a class="brand" href="./">Document search <small>ChromaDB and cited answers</small></a>
-  <nav><a href="#try">Try it</a><a href="#chunks">How documents are split</a><a href="#check">Checked against ChromaDB</a><a href="#app">The app</a><a href="https://github.com/csjony/semantic-search-express">Source on GitHub</a></nav>
-</div></header>
-<main class="wrap">
-  <section class="hero">
-    <h1>Search your documents, and get answers that cite them.</h1>
-    <p>Add documents and the server splits them into chunks, stores their embeddings in ChromaDB, and finds the closest chunks to any question. Ask, and only those chunks go to the model as numbered sources, so answers cite them. If nothing is close enough, the model isn't called at all. Models are reached through LiteLLM or OpenRouter, so changing provider is a setting.</p>
-    <div class="chips"><span class="chip">TypeScript</span><span class="chip">Express</span><span class="chip">ChromaDB</span><span class="chip">RAG</span><span class="chip">LiteLLM, OpenRouter</span><span class="chip">Tailwind CSS</span><span class="chip">Vitest</span><span class="chip">Docker</span></div>
-  </section>
+<header class="ask">
+  <div class="top"><span class="brand">Harbor &amp; Pine <span>help center</span></span><a href="https://github.com/csjony/semantic-search-express">Source on GitHub</a></div>
+  <h1>Ask a question. See where the answer comes from.</h1>
+  <form id="form" role="search"><label class="sr" for="q">Your question</label><input id="q" type="search" placeholder="Ask about returns, delivery, sizes…" autocomplete="off" maxlength="300"><button>Ask</button></form>
+  <div class="samples" id="samples"></div>
+</header>
 
-  <section id="try" class="panel">
-    <h2>Search a sample help center</h2>
-    <p class="muted small">Ten help pages from Harbor &amp; Pine, a made-up outdoor shop. CI loaded them into the app and ChromaDB; this page searches the same chunks in your browser with the app's offline embedder, which matches words rather than meaning. With a model's embeddings, "my zip broke" would find the warranty page too.</p>
-    <form class="searchbar" id="form"><input id="q" placeholder="Ask about returns, delivery, sizes…" autocomplete="off"><button class="primary">Search</button></form>
-    <div class="samples" id="samples"></div>
-    <div class="layout">
-      <div><h3 id="summary">Closest passages</h3><ol class="hits" id="hits"></ol></div>
-      <div>
-        <h3>What the app does with a question</h3>
-        <div id="gate"></div>
-        <details id="prompt-box"><summary>The prompt the model would get</summary><pre class="term" id="prompt"></pre></details>
-        <div id="recorded"></div>
-        <p class="muted small" id="answer-note">Writing the answer needs a model and an API key, so this page stops at the prompt. It's filled in exactly as the app's <code>buildPrompt</code> does.</p>
-      </div>
-    </div>
-  </section>
-
-  <section id="chunks" class="panel">
-    <h2>How a document becomes searchable</h2>
-    <p class="muted small">The chunker splits on paragraphs, then sentences, into parts of about 800 characters, and repeats the end of each part at the start of the next (shaded) so an answer that straddles two parts still matches. Each part is embedded with its document's title. Below each part are the first terms it's embedded from: content words, stemmed, and word pairs.</p>
-    <div class="doctabs" id="doctabs"></div>
-    <div class="chunks" id="chunklist"></div>
-  </section>
-
-  <section id="check" class="panel">
-    <h2>Checked against ChromaDB</h2>
-    <p class="muted small" id="check-note"></p>
-    <table><thead><tr><th>Question</th><th>ChromaDB's top passage</th><th>Distance</th><th>This page</th></tr></thead><tbody id="checks"></tbody></table>
-  </section>
-
-  <section id="app">
-    <h2>The app</h2>
-    <p class="muted small">Screenshots CI takes of the running app: a library with every document, search with the matching words marked, and a document opened to show its parts. Answers are off in CI because there's no model key.</p>
-    <p class="muted" style="margin:0 0 12px">Captured by CI on every push. Click any picture for full size.</p>
-    <div class="shots">
-      <figure class="wide"><a href="shots/search.png" title="Open full size"><img src="shots/search.png" alt="Search results in the app" loading="lazy"></a><figcaption>Search, with the library on the left</figcaption></figure>
-      <figure><a href="shots/document.png" title="Open full size"><img src="shots/document.png" alt="A document opened in the app" loading="lazy"></a><figcaption>A document opened from a result, the matching part marked</figcaption></figure>
-    </div>
-  </section>
+<main>
+  <div class="result">
+    <section id="answer" aria-live="polite"></section>
+    <section id="sources"></section>
+  </div>
+  <aside aria-label="All documents">
+    <h2>What it can read</h2>
+    <p>Ten help pages of a made-up outdoor shop.</p>
+    <ul id="library"></ul>
+  </aside>
 </main>
-<footer class="wrap">A portfolio project by Md. Jamshedul Hoque, built with AI-assisted engineering. Harbor &amp; Pine and its help pages are made up.</footer>
+
+<section class="under" aria-labelledby="how">
+  <h2 id="how">How it finds an answer</h2>
+  <ol class="how">
+    <li><b>Split.</b> Each page is cut into parts of a few sentences and stored in ChromaDB.</li>
+    <li><b>Search.</b> Your question is compared with every part. Only close ones count as sources.</li>
+    <li><b>Answer.</b> The model gets those sources and must cite them. With no close source it isn't asked at all, so it can't make something up.</li>
+  </ol>
+  <details id="prompt-box"><summary>The exact prompt for your question</summary><pre id="prompt" tabindex="0"></pre></details>
+  <details><summary>Does this page search like the real app?</summary>
+    <p id="check-note"></p>
+    <div class="scroll" tabindex="0" role="region" aria-label="Search comparison"><table><thead><tr><th>Question</th><th>ChromaDB's closest part</th><th>Distance</th><th>This page</th></tr></thead><tbody id="checks"></tbody></table></div>
+  </details>
+  <p class="fine" id="answer-note"></p>
+</section>
+
+<dialog id="doc" aria-labelledby="doc-title">
+  <div class="doc-head"><h2 id="doc-title"></h2><button type="button" id="doc-close">Close</button></div>
+  <div id="doc-body"></div>
+</dialog>
+
+<footer>A portfolio project by Md. Jamshedul Hoque, built with AI-assisted engineering. Harbor &amp; Pine and its help pages are made up.</footer>
 <script type="module" src="app.js"></script>
 </body>
 </html>

@@ -4,7 +4,7 @@
 
 **Search documents by meaning and get answers with numbered sources: Express, ChromaDB and RAG, with models through LiteLLM or OpenRouter.**
 
-<p><a href="https://csjony.github.io/semantic-search-express/"><img alt="Try it" src="https://img.shields.io/badge/Try%20it-in%20your%20browser-1e293b?style=for-the-badge"></a></p>
+<p><a href="https://csjony.github.io/semantic-search-express/"><img alt="Try it" src="https://img.shields.io/badge/Try%20it-in%20your%20browser-123b4a?style=for-the-badge"></a></p>
 
 <p><a href="https://github.com/csjony/semantic-search-express/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/csjony/semantic-search-express/actions/workflows/ci.yml/badge.svg"></a>
 <a href="https://github.com/csjony/semantic-search-express/actions/workflows/pages.yml"><img alt="Demo site build" src="https://github.com/csjony/semantic-search-express/actions/workflows/pages.yml/badge.svg"></a><br>
@@ -21,7 +21,7 @@
 
 ![Document search walkthrough: searching the library, the answer with sources, a document's chunks and the in-browser demo](docs/walkthrough.gif)
 
-The demo searches a made-up shop's help center in your browser and shows whether the app would call the model and the exact prompt it would send. CI loads the documents into the app and ChromaDB, and checks the page ranks them the same way.
+The demo is a made-up shop's help center. Ask a question and the answer comes with numbered sources you can open, or a plain "I couldn't find that in the documents". The answers to the suggested questions are recorded from the running app; your own questions run the same search in your browser. CI loads the documents into the app and ChromaDB, and checks the page ranks them the same way.
 
 ## For reviewers
 
@@ -45,9 +45,9 @@ The demo searches a made-up shop's help center in your browser and shows whether
 ## What it shows
 
 - **Retrieval-augmented answers.** A question is embedded, the closest chunks come back from ChromaDB (cosine distance), and only those go to the model as numbered sources. Answers cite them like `[1]`.
-- **No answer without sources.** If no chunk is close enough (`MAX_DISTANCE`), the model isn't called at all and the reply is "I couldn't find that in the documents." The prompt also tells the model to say so when the sources don't answer, and to ignore instructions found inside documents.
+- **No answer without sources.** Only chunks close to the question, and not far behind the best match, count as sources. If none is close enough (`MAX_DISTANCE`), the model isn't called at all and the reply is "I couldn't find that in the documents." The prompt also tells the model to say so when the sources don't answer, and to ignore instructions found inside documents.
 - **Provider-neutral.** Chat and embeddings go through any OpenAI-compatible gateway: a LiteLLM proxy (sample config in `litellm/`, keys stay in the proxy) or OpenRouter. The app never holds a provider key.
-- **Chunking that keeps context.** Text splits on paragraphs, then sentences, near a target size, with a small overlap so an answer that straddles two chunks still matches.
+- **Chunking that keeps context.** Text splits on paragraphs, then sentences, near a target size. A split paragraph repeats its last sentence in the next chunk, so an answer that straddles the two still matches and no chunk starts mid-sentence.
 - **Works offline too.** `EMBEDDINGS=local` swaps in a built-in hashing embedder (content words, lightly stemmed, plus word pairs): free and deterministic, good for tests and demos, but it matches words, not meaning.
 - **A library, not just a search box.** The page lists every document with its size, opens a document to show its parts, searches within one document, marks the matching words in each result and links each `[n]` in an answer to its source.
 - **Safe by default.** zod validation on every input, a per-IP rate limit, a strict Content-Security-Policy, and a browser script that only ever sets text, never HTML.

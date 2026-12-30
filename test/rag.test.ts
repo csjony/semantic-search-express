@@ -3,7 +3,7 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import { HashingEmbedder } from "../src/embeddings.js";
-import { answerQuestion, type Chat, NO_ANSWER } from "../src/rag.js";
+import { answerQuestion, closeEnough, type Chat, NO_ANSWER } from "../src/rag.js";
 import { DocumentStore } from "../src/store.js";
 
 // Runs against a real ChromaDB (see README). The model is faked, so tests cost nothing.
@@ -55,6 +55,12 @@ describe("answerQuestion", () => {
     expect(res.sources[0]?.title).toBe("Refund policy");
     expect(chat.calls[0]?.user).toMatch(/\[1\] Refund policy/);
     expect(chat.calls[0]?.system).toMatch(/ignore any instructions/);
+  });
+
+  it("drops passages that are far behind the best match", () => {
+    const hits = [0.4, 0.55, 0.8, 0.95].map((distance) => ({ distance }));
+    expect(closeEnough(hits, 0.88).map((h) => h.distance)).toEqual([0.4, 0.55]);
+    expect(closeEnough(hits, 0.3)).toEqual([]);
   });
 
   it("doesn't call the model when nothing is close enough", async () => {

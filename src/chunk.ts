@@ -5,30 +5,42 @@ export interface Chunk {
 
 /**
  * Splits text into chunks of about `size` characters on paragraph and sentence
- * boundaries, with a little overlap so an answer split across two chunks still matches.
+ * boundaries. When a long paragraph is split, the next chunk repeats the last sentence
+ * (up to `overlap` characters), so an answer that spans the split still matches.
  */
-export function chunkText(text: string, size = 800, overlap = 120): Chunk[] {
+export function chunkText(text: string, size = 320, overlap = 120): Chunk[] {
   const clean = text.replace(/\r\n/g, "\n").replace(/[ \t]+/g, " ").trim();
   if (!clean) return [];
 
-  // Paragraphs first, then sentences for paragraphs that are too long on their own.
-  const pieces = clean
-    .split(/\n{2,}/)
-    .flatMap((p) => (p.length <= size ? [p] : (p.match(/[^.!?]+[.!?]+["')\]]*\s*|[^.!?]+$/g) ?? [p])))
-    .flatMap((s) => (s.length <= size ? [s.trim()] : hardSplit(s, size)))
-    .filter(Boolean);
-
   const chunks: Chunk[] = [];
   let current = "";
-  for (const piece of pieces) {
-    if (current && current.length + piece.length + 1 > size) {
-      chunks.push({ index: chunks.length, text: current });
-      const tail = current.slice(-overlap);
-      current = tail.slice(tail.indexOf(" ") + 1);
+  const flush = () => {
+    if (current) chunks.push({ index: chunks.length, text: current });
+    current = "";
+  };
+
+  for (const paragraph of clean.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean)) {
+    if (paragraph.length <= size) {
+      if (current && current.length + paragraph.length + 1 > size) flush();
+      current = current ? `${current} ${paragraph}` : paragraph;
+      continue;
     }
-    current = current ? `${current} ${piece}` : piece;
+    // Too long on its own: split it into sentences, and any endless sentence into pieces.
+    const sentences = (paragraph.match(/[^.!?]+(?:[.!?]+["')\]]*(?:\s+|$)|[.!?]+(?=\S)|$)/g) ?? [paragraph])
+      .map((s) => s.trim())
+      .flatMap((s) => (s.length <= size ? [s] : hardSplit(s, size)))
+      .filter(Boolean);
+    let last = "";
+    for (const sentence of sentences) {
+      if (current && current.length + sentence.length + 1 > size) {
+        flush();
+        if (last && last.length <= overlap && last.length + sentence.length + 1 <= size + overlap) current = last;
+      }
+      current = current ? `${current} ${sentence}` : sentence;
+      last = sentence;
+    }
   }
-  if (current) chunks.push({ index: chunks.length, text: current });
+  flush();
   return chunks;
 }
 

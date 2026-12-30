@@ -52,7 +52,7 @@ export function terms(text: string): string[] {
  * demos. The demo page runs the same algorithm in the browser.
  */
 export class HashingEmbedder implements Embedder {
-  constructor(private readonly dims = 512) {}
+  constructor(private readonly dims = 2048) {}
 
   async embed(texts: string[]): Promise<number[][]> {
     return texts.map((t) => this.vector(t));

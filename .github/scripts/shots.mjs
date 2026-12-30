@@ -22,18 +22,21 @@ await page.locator("#viewer").waitFor();
 await page.waitForTimeout(600);
 await page.locator("#viewer").screenshot({ path: `${out}/document.png` });
 
-const d = await browser.newPage({ viewport: { width: 1280, height: 900 }, colorScheme: "dark" });
+const d = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 d.on("pageerror", (e) => errors.push(e.message));
 await d.goto(demo);
 await d.waitForFunction(() => document.body.dataset.ready === "1", null, { timeout: 60_000 });
 const parity = await d.evaluate(() => document.body.dataset.parity);
 const [ok, total] = parity.split("/").map(Number);
 if (ok !== total) throw new Error(`the page ranked ${parity} searches like ChromaDB`);
-await d.locator("#try").screenshot({ path: `${out}/demo-search.png` });
+await d.locator("#answer .cite").first().waitFor();
+await d.screenshot({ path: `${out}/demo-answer.png` });
 await d.getByRole("button", { name: "What is the capital of Peru?" }).click();
-await d.locator(".gate.no").waitFor();
-await d.locator("#doctabs button", { hasText: "Warranty and repairs" }).click();
-await d.locator("#chunks").screenshot({ path: `${out}/demo-chunks.png` });
+await d.getByText("so the model isn't asked").waitFor();
+await d.screenshot({ path: `${out}/demo-no-answer.png` });
+await d.getByRole("button", { name: "Warranty and repairs" }).click();
+await d.locator("dialog[open]").waitFor();
+await d.screenshot({ path: `${out}/demo-document.png` });
 console.log(`demo page ranked ${parity} searches like ChromaDB`);
 
 await browser.close();

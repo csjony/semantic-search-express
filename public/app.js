@@ -48,8 +48,8 @@ function resultItem(r, i, terms, cited) {
   const li = el("li", "rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200");
   li.id = `source-${i + 1}`;
   const head = el("div", "flex flex-wrap items-center gap-2 text-sm");
-  head.append(el("span", "grid h-6 w-6 place-items-center rounded-full bg-indigo-600 text-xs font-semibold text-white", String(i + 1)));
-  const open = el("button", "font-medium text-indigo-700 hover:underline", r.title);
+  head.append(el("span", "grid h-6 w-6 place-items-center rounded-full bg-cyan-900 text-xs font-semibold text-white", String(i + 1)));
+  const open = el("button", "font-medium text-cyan-900 hover:underline", r.title);
   open.type = "button";
   open.addEventListener("click", () => openDocument(r.docId, r.chunk));
   head.append(open, el("span", "text-slate-500", `part ${r.chunk + 1}`));
@@ -85,7 +85,7 @@ function showAnswer(text) {
   let last = 0;
   for (const m of text.matchAll(/\[(\d+)\]/g)) {
     p.append(text.slice(last, m.index));
-    const a = el("a", "mx-0.5 rounded bg-indigo-600 px-1.5 text-xs font-semibold text-white no-underline", m[1]);
+    const a = el("a", "mx-0.5 rounded bg-cyan-900 px-1.5 text-xs font-semibold text-white no-underline", m[1]);
     a.href = `#source-${m[1]}`;
     p.append(a);
     last = m.index + m[0].length;

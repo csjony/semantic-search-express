@@ -16,8 +16,10 @@ const schema = z.object({
   // "local" uses a built-in hashing embedder: no API calls, good for tests and demos.
   EMBEDDINGS: z.enum(["gateway", "local"]).default("gateway"),
 
-  // Chunks farther than this from the question don't count as an answer source.
-  MAX_DISTANCE: z.coerce.number().positive().default(0.8),
+  // Chunks farther than this from the question don't count as an answer source. Left unset,
+  // it's 0.8 for a model's embeddings and 0.88 for the word-matching local ones, whose
+  // distances run higher because a short question shares few words with any passage.
+  MAX_DISTANCE: z.coerce.number().positive().optional(),
 });
 
 export type Config = z.infer<typeof schema>;

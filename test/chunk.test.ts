@@ -21,6 +21,19 @@ describe("chunkText", () => {
     expect(chunks[1]!.text).toContain(tail.split(" ").at(-1)!);
   });
 
+  it("starts every chunk at the start of a sentence, and repeats only whole sentences", () => {
+    const text = Array.from({ length: 12 }, (_, i) => `Rule ${i} costs 4.95 GBP and applies to every order.`).join(" ");
+    const chunks = chunkText(text, 200, 60);
+    for (const c of chunks) expect(c.text).toMatch(/^Rule \d+ costs/);
+    expect(chunks[1]!.text.startsWith(chunks[0]!.text.match(/Rule \d+ costs [^R]+$/)![0])).toBe(true);
+  });
+
+  it("keeps separate paragraphs apart, with no repeated text when overlap is 0", () => {
+    const chunks = chunkText(`${"First part. ".repeat(20)}\n\n${"Second part. ".repeat(20)}`, 250, 0);
+    expect(chunks.map((c) => c.text.slice(0, 6))).toEqual(["First ", "Second", "Second"].slice(0, chunks.length));
+    expect(chunks.map((c) => c.text).join(" ").match(/First part\./g)).toHaveLength(20);
+  });
+
   it("hard-splits a single word longer than the size", () => {
     expect(chunkText("x".repeat(1000), 400).length).toBe(3);
   });

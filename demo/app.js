@@ -28,7 +28,7 @@ async function hash(term) {
   if (!hashCache.has(term)) hashCache.set(term, new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(term))));
   return hashCache.get(term);
 }
-async function embed(text, dims = 512) {
+async function embed(text, dims = 2048) {
   const v = new Array(dims).fill(0);
   for (const term of terms(text)) {
     const h = await hash(term);
@@ -45,6 +45,9 @@ function buildPrompt(question, hits) {
   const context = hits.map((h, i) => `[${i + 1}] ${h.title}\n${h.text}`).join("\n\n");
   return `Sources:\n\n${context}\n\nQuestion: ${question}`;
 }
+
+// ---- Port of closeEnough in src/rag.ts ----
+const closeEnough = (hits) => hits.filter((h) => h.distance <= data.maxDistance && h.distance <= hits[0].distance + data.margin);
 
 let data;
 let index = []; // { docId, title, chunk, text, vector }
@@ -63,64 +66,59 @@ function marked(text, q) {
   return esc(text).replace(/[\p{L}\p{N}]+/gu, (w) => (wanted.has(stem(w.toLowerCase())) ? `<mark>${w}</mark>` : w));
 }
 
+const part = (h, q, n) => `<article class="src"${n ? ` id="source-${n}"` : ""}><div class="head">${n ? `<span class="n">${n}</span>` : ""}<h3>${esc(h.title)}</h3><button type="button" class="open" data-doc="${h.docId}" data-part="${h.chunk}">Open the page</button></div><p>${marked(h.text, q)}</p></article>`;
+
 async function run(q) {
   $("q").value = q;
   const hits = await search(q);
-  const max = data.maxDistance;
-  const sources = hits.filter((h) => h.distance <= max);
-  $("summary").textContent = `Closest passages for “${q}”`;
-  $("hits").innerHTML = hits
-    .map((h, i) => {
-      const n = sources.indexOf(h) + 1;
-      const pct = Math.max(0, Math.round((1 - h.distance) * 100));
-      return `<li class="hit${h.distance > max ? " far" : ""}"><div class="head">
-        <span class="num${n ? "" : " off"}">${n || "·"}</span><span class="title">${esc(h.title)}</span><span class="tag">part ${h.chunk + 1}</span>
-        ${h.distance > max ? '<span class="tag">too far to cite</span>' : ""}
-        <span class="score"><span class="meter"><i style="width:${pct}%"></i></span>${h.distance.toFixed(3)}</span></div>
-        <p>${marked(h.text, q)}</p></li>`;
-    })
-    .join("");
-  if (sources.length) {
-    $("gate").innerHTML = `<div class="gate yes"><b>Answers from ${sources.length} source${sources.length === 1 ? "" : "s"}</b>${sources.length} passage${sources.length === 1 ? " is" : "s are"} within distance ${max} of the question, so the app sends ${sources.length === 1 ? "it" : "them"} to the model as numbered sources and asks for an answer that cites them, like [1].</div>`;
-    $("prompt").textContent = `system:\n${data.system}\n\nuser:\n${buildPrompt(q, sources)}`;
-    $("prompt-box").hidden = false;
+  const sources = closeEnough(hits);
+  const others = hits.filter((h) => !sources.includes(h) && h.distance < 0.97); // beyond that they share no word
+  const recorded = data.searches.find((x) => x.q.toLowerCase() === q.trim().toLowerCase())?.recorded;
+
+  // The answer: recorded for the sample questions; for anything else the page shows what it found.
+  let html;
+  if (!sources.length) {
+    html = `<p class="text none">${esc(data.noAnswer)}</p><p class="why">No page is close enough to the question, so the model isn't asked. It never gets the chance to guess.</p>`;
+  } else if (recorded?.grounded) {
+    const text = esc(recorded.answer).replace(/\s*\[(\d+)\]/g, (_, n) => `<button type="button" class="cite" data-cite="${n}" aria-label="Go to source ${n}">${n}</button>`);
+    html = `<p class="text">${text}</p>`;
+  } else if (recorded) {
+    html = `<p class="text none">${esc(data.noAnswer)}</p><p class="why">The model read the parts below and found no answer in them, so it said so.</p>`;
   } else {
-    $("gate").innerHTML = `<div class="gate no"><b>No model call</b>Nothing is within distance ${max}, so the app doesn't ask the model at all and replies: “${esc(data.noAnswer)}” That way it can't make an answer up.</div>`;
-    $("prompt-box").hidden = true;
+    html = `<p class="text none">Here is what the model would answer from.</p><p class="why">This demo has no live model, so only the suggested questions have a written answer. The search is live: ${sources.length === 1 ? "this part is" : `these ${sources.length} parts are`} close enough to your question to be used.</p>`;
   }
-  showRecorded(q);
+  $("answer").innerHTML = html;
+  $("sources").innerHTML =
+    (sources.length ? `<h2>${sources.length === 1 ? "Source" : "Sources"}</h2>${sources.map((h, i) => part(h, q, i + 1)).join("")}` : "") +
+    (others.length ? `${sources.length ? "" : `<h2 class="sr">What it looked at</h2>`}<details class="others"${sources.length ? "" : " open"}><summary>${sources.length ? `${others.length} more ${others.length === 1 ? "part" : "parts"} looked at, not close enough to use` : "The closest parts it looked at"}</summary>${others.map((h) => part(h, q)).join("")}</details>` : "");
+  $("prompt-box").hidden = !sources.length;
+  $("prompt").textContent = sources.length ? `system:\n${data.system}\n\nuser:\n${buildPrompt(q, sources)}` : "";
+  const used = new Set(sources.map((h) => h.docId));
+  document.querySelectorAll("#library button").forEach((b) => b.classList.toggle("used", used.has(b.dataset.doc)));
+  document.querySelectorAll("#samples button").forEach((b) => b.setAttribute("aria-pressed", String(b.textContent === q)));
+  $("answer-note").textContent = data.model
+    ? `The answers to the suggested questions were recorded on ${new Date(data.built).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })} by asking the running app, with ${data.model}, a small open model, behind it. Search on this page matches words; the app can use a model's embeddings to match meaning too.`
+    : "Search on this page matches words; the app can use a model's embeddings to match meaning too.";
 }
 
-// The real /api/ask answer to a sample question, recorded in CI with a small open model.
-function showRecorded(q) {
-  const s = data.searches.find((x) => x.q === q.trim());
-  const r = s?.recorded;
-  if (!data.model) { $("recorded").innerHTML = ""; return; }
-  $("answer-note").innerHTML = r
-    ? `Recorded, not live: CI asked the running app this question with <code>${esc(data.model)}</code>, a small open model running on the CI machine's processor (this answer took ${r.seconds} s there, where a hosted model would be much quicker), so the page needs no API key. In production the app uses whatever model its gateway serves.`
-    : `Writing a new answer needs a model, so for your own question this page stops at the prompt. The sample questions above have answers recorded in CI.`;
-  if (!r) { $("recorded").innerHTML = ""; return; }
-  const text = esc(r.answer).replace(/\[(\d+)\]/g, '<sup class="cite">[$1]</sup>');
-  $("recorded").innerHTML = `<div class="rec${r.grounded ? "" : " nf"}"><div class="rhead"><b>${r.grounded ? "The app's answer" : "No answer from the sources"}</b></div><p>${text}</p></div>`;
-}
-
-function showDoc(i) {
-  const doc = data.documents[i];
-  [...$("doctabs").children].forEach((b, j) => b.classList.toggle("on", j === i));
-  $("chunklist").innerHTML = doc.chunks
+/** Opens a whole page, with the part an answer used marked. */
+function openDoc(id, cited = -1) {
+  const doc = data.documents.find((d) => d.id === id);
+  $("doc-title").textContent = doc.title;
+  $("doc-body").innerHTML = doc.chunks
     .map((text, j) => {
-      // The overlap is where this part starts with the end of the previous one.
+      // Each part starts by repeating the end of the one before; show that once.
       let ov = 0;
       if (j > 0) {
         const prev = doc.chunks[j - 1];
         for (let n = Math.min(prev.length, text.length); n > 0; n--) if (prev.endsWith(text.slice(0, n))) { ov = n; break; }
       }
-      const t = terms(`${doc.title}\n${text}`);
-      return `<div class="chunk"><div class="meta"><b>Part ${j + 1}</b><span>${text.length} characters</span>${ov ? `<span>${ov} repeated from part ${j}</span>` : ""}<span>${t.length} terms</span></div>
-        ${ov ? `<span class="ov">${esc(text.slice(0, ov))}</span>` : ""}${esc(text.slice(ov))}
-        <div class="terms">${t.slice(0, 14).map((x) => `<span>${esc(x)}</span>`).join("")}<span>…</span></div></div>`;
+      const label = j === cited ? "The part shown in the results" : doc.chunks.length > 1 ? `Part ${j + 1} of ${doc.chunks.length}` : "";
+      return `<div class="part${j === cited ? " cited" : ""}">${label ? `<small>${label}</small>` : ""}${esc(text.slice(ov).trim())}</div>`;
     })
     .join("");
+  $("doc").showModal();
+  $("doc-body").querySelector(".cited")?.scrollIntoView({ block: "nearest" });
 }
 
 async function check() {
@@ -135,14 +133,14 @@ async function check() {
     const same = s.chroma.every((c, i) =>
       Math.abs(mine[i].distance - c.distance) < 1e-4 &&
       mine.some((m) => m.docId === c.docId && m.chunk === c.chunk && Math.abs(m.distance - c.distance) < 1e-4));
-    const sources = mine.filter((h) => h.distance <= data.maxDistance);
+    const sources = closeEnough(mine.slice(0, 5));
     const promptSame = (s.prompt ?? null) === (sources.length ? buildPrompt(s.q, sources) : null);
     if (same && promptSame) passed++;
-    rows.push(`<tr><td>${esc(s.q)}</td><td>${esc(title)} · part ${top.chunk + 1}</td><td class="mono">${top.distance.toFixed(4)}</td><td class="${same && promptSame ? "ok" : "bad"}">${same && promptSame ? "✓ same 5 passages" : "✗ differs"}</td></tr>`);
+    rows.push(`<tr><td>${esc(s.q)}</td><td>${esc(title)} · part ${top.chunk + 1}</td><td class="mono">${top.distance.toFixed(4)}</td><td class="${same && promptSame ? "ok" : "bad"}">${same && promptSame ? "same five parts" : "differs"}</td></tr>`);
   }
   $("checks").innerHTML = rows.join("");
   const built = new Date(data.built).toISOString().slice(0, 16).replace("T", " ");
-  $("check-note").textContent = `CI ran these ${data.searches.length} questions through the app's /api/search on ${built} UTC, against ChromaDB. This page ranked the same five passages for ${passed} of ${data.searches.length}, with the same distances, and built the same prompt.`;
+  $("check-note").textContent = `On ${built} UTC the running app answered these ${data.searches.length} searches from ChromaDB. This page found the same five parts, at the same distances, for ${passed} of ${data.searches.length}, and built the same prompt.`;
   document.body.dataset.parity = `${passed}/${data.searches.length}`;
 }
 
@@ -154,12 +152,23 @@ async function main() {
       index.push({ docId: d.id, title: d.title, chunk: j, text, vector: await embed(`${d.title}\n${text}`) });
     }
   }
-  $("samples").innerHTML = data.searches.map((s, i) => `<button type="button" data-i="${i}">${esc(s.q)}</button>`).join("");
-  $("samples").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) run(data.searches[Number(b.dataset.i)].q); });
+  $("samples").innerHTML = data.searches.map((s) => `<button type="button">${esc(s.q)}</button>`).join("");
+  $("library").innerHTML = data.documents.map((d) => `<li><button type="button" data-doc="${d.id}">${esc(d.title)}</button></li>`).join("");
+  $("samples").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) run(b.textContent); });
   $("form").addEventListener("submit", (e) => { e.preventDefault(); const q = $("q").value.trim(); if (q) run(q); });
-  $("doctabs").innerHTML = data.documents.map((d, i) => `<button type="button">${esc(d.title)}</button>`).join("");
-  $("doctabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) showDoc([...$("doctabs").children].indexOf(b)); });
-  showDoc(0);
+  document.addEventListener("click", (e) => {
+    const doc = e.target.closest("[data-doc]");
+    if (doc) return openDoc(doc.dataset.doc, doc.dataset.part === undefined ? -1 : Number(doc.dataset.part));
+    const cite = e.target.closest("[data-cite]");
+    if (cite) {
+      document.querySelectorAll(".src.lit").forEach((x) => x.classList.remove("lit"));
+      const source = $(`source-${cite.dataset.cite}`);
+      source?.classList.add("lit");
+      source?.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+  });
+  $("doc-close").addEventListener("click", () => $("doc").close());
+  $("doc").addEventListener("click", (e) => { if (e.target === $("doc")) $("doc").close(); });
   await run(data.searches[0].q);
   await check();
   document.body.dataset.ready = "1";

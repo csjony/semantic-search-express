@@ -3,10 +3,10 @@
 // fixed set of searches. The page then repeats every search in the browser with the same
 // embedder and checks that it ranks the same passages ChromaDB did.
 //   npx tsx demo/build.ts <app url> <out dir>
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chunkText } from "../src/chunk.js";
-import { buildPrompt, NO_ANSWER, SYSTEM } from "../src/rag.js";
+import { buildPrompt, closeEnough, MARGIN, NO_ANSWER, SYSTEM } from "../src/rag.js";
 
 const [base = "http://localhost:3000", out = "site"] = process.argv.slice(2);
 const here = new URL(".", import.meta.url).pathname;
@@ -28,7 +28,7 @@ const QUERIES = [
   "Can someone else collect my order?",
   "Which size should I pick for a base layer?",
   "Do you sell my data?",
-  "My zip broke after a year",
+  "How much does a zip repair cost?",
   "What is the capital of Peru?",
 ];
 
@@ -58,7 +58,7 @@ async function main() {
   const searches = [];
   for (const q of QUERIES) {
     const { results } = await api<{ results: Hit[] }>(`/api/search?${new URLSearchParams({ q, limit: "5" })}`);
-    const sources = results.filter((h) => h.distance <= info.maxDistance);
+    const sources = closeEnough(results, info.maxDistance);
     // With a model behind the app (CI starts a small open one), the real /api/ask answer, recorded.
     let recorded: { answer: string; grounded: boolean; seconds: number } | null = null;
     if (info.answers) {
@@ -79,6 +79,7 @@ async function main() {
   const data = {
     built: new Date().toISOString(),
     maxDistance: info.maxDistance,
+    margin: MARGIN,
     system: SYSTEM,
     model: info.answers ? (process.env.LLM_MODEL ?? null) : null,
     noAnswer: NO_ANSWER,
@@ -87,6 +88,7 @@ async function main() {
   };
   writeFileSync(join(out, "data.json"), JSON.stringify(data));
   for (const f of ["index.html", "app.js", "demo.css"]) copyFileSync(join(here, f), join(out, f));
+  cpSync(join(here, "fonts"), join(out, "fonts"), { recursive: true });
   console.log(`wrote ${out}: ${stored.length} documents, ${stored.reduce((n, d) => n + d.chunks.length, 0)} chunks, ${searches.length} searches`);
 }
 
