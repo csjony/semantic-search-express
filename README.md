@@ -19,7 +19,7 @@
 
 > Portfolio project, built with AI-assisted engineering.
 
-![Document search walkthrough: searching the library, the answer with sources, a document's chunks and the in-browser demo](docs/walkthrough.gif)
+![Document search walkthrough: a question answered with its source, the page it came from, and a question the documents can't answer](docs/walkthrough.gif)
 
 The demo is a made-up shop's help center. Ask a question and the answer comes with numbered sources you can open, or a plain "I couldn't find that in the documents". The answers to the suggested questions are recorded from the running app; your own questions run the same search in your browser. CI loads the documents into the app and ChromaDB, and checks the page ranks them the same way.
 

@@ -80,7 +80,7 @@ async function run(q) {
   if (!sources.length) {
     html = `<p class="text none">${esc(data.noAnswer)}</p><p class="why">No page is close enough to the question, so the model isn't asked. It never gets the chance to guess.</p>`;
   } else if (recorded?.grounded) {
-    const text = esc(recorded.answer).replace(/\s*\[(\d+)\]/g, (_, n) => `<button type="button" class="cite" data-cite="${n}" aria-label="Go to source ${n}">${n}</button>`);
+    const text = esc(recorded.answer).replace(/([^\s[]*)\s*\[(\d+)\]([.,;]?)/g, (_, word, n, stop) => `<span class="keep">${word}${stop}<button type="button" class="cite" data-cite="${n}" aria-label="Go to source ${n}">${n}</button></span>`);
     html = `<p class="text">${text}</p>`;
   } else if (recorded) {
     html = `<p class="text none">${esc(data.noAnswer)}</p><p class="why">The model read the parts below and found no answer in them, so it said so.</p>`;
