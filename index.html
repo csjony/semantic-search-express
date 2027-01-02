@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ask a help center: answers that show their sources</title>
+<meta name="description" content="Ask a question and get an answer with numbered sources you can open, or a plain 'not in the documents'. Express, ChromaDB and RAG.">
+<link rel="preload" href="fonts/literata-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="demo.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='16' fill='%23123b4a'/%3E%3Ctext x='16' y='22' font-size='17' font-family='Georgia' fill='%23ffd9c2' text-anchor='middle'%3E1%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+<header class="ask">
+  <div class="top"><span class="brand">Harbor &amp; Pine <span>help center</span></span><a href="https://github.com/csjony/semantic-search-express">Source on GitHub</a></div>
+  <h1>Ask a question. See where the answer comes from.</h1>
+  <form id="form" role="search"><label class="sr" for="q">Your question</label><input id="q" type="search" placeholder="Ask about returns, delivery, sizes…" autocomplete="off" maxlength="300"><button>Ask</button></form>
+  <div class="samples" id="samples"></div>
+</header>
+
+<main>
+  <div class="result">
+    <section id="answer" aria-live="polite"></section>
+    <section id="sources"></section>
+  </div>
+  <aside aria-label="All documents">
+    <h2>What it can read</h2>
+    <p>Ten help pages of a made-up outdoor shop.</p>
+    <ul id="library"></ul>
+  </aside>
+</main>
+
+<section class="under" aria-labelledby="how">
+  <h2 id="how">How it finds an answer</h2>
+  <ol class="how">
+    <li><b>Split.</b> Each page is cut into parts of a few sentences and stored in ChromaDB.</li>
+    <li><b>Search.</b> Your question is compared with every part. Only close ones count as sources.</li>
+    <li><b>Answer.</b> The model gets those sources and must cite them. With no close source it isn't asked at all, so it can't make something up.</li>
+  </ol>
+  <details id="prompt-box"><summary>The exact prompt for your question</summary><pre id="prompt" tabindex="0"></pre></details>
+  <details><summary>Does this page search like the real app?</summary>
+    <p id="check-note"></p>
+    <div class="scroll" tabindex="0" role="region" aria-label="Search comparison"><table><thead><tr><th>Question</th><th>ChromaDB's closest part</th><th>Distance</th><th>This page</th></tr></thead><tbody id="checks"></tbody></table></div>
+  </details>
+  <p class="fine" id="answer-note"></p>
+
+  <h2>How good is the search?</h2>
+  <p>Forty questions, many in words the pages don't use. Each build of this page asks them all.</p>
+  <div class="scroll" tabindex="0" role="region" aria-label="Search scores"><table><thead><tr><th>Search</th><th>Right page first</th><th>Right page used</th><th>Nothing used when no page fits</th></tr></thead><tbody id="scores"></tbody></table></div>
+  <details><summary>Every question</summary>
+    <div class="scroll" tabindex="0" role="region" aria-label="Every question"><table><thead><tr id="score-head"></tr></thead><tbody id="score-rows"></tbody></table></div>
+  </details>
+</section>
+
+<dialog id="doc" aria-labelledby="doc-title">
+  <div class="doc-head"><h2 id="doc-title"></h2><button type="button" id="doc-close">Close</button></div>
+  <div id="doc-body"></div>
+</dialog>
+
+<footer>A portfolio project by Md. Jamshedul Hoque, built with AI-assisted engineering. Harbor &amp; Pine and its help pages are made up.</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
