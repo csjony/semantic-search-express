@@ -2,18 +2,19 @@
 // adds the sample documents through the API, reads back how they were stored, and runs a
 // fixed set of searches. The page then repeats every search in the browser with the same
 // embedder and checks that it ranks the same passages ChromaDB did.
-//   npx tsx demo/build.ts <app url> <out dir>
+//   npx tsx demo/build.ts <app url> <out dir> [url of a second copy that uses a model's embeddings]
 import { copyFileSync, cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chunkText } from "../src/chunk.js";
+import { report, scoreApp } from "../evals/retrieval.js";
 import { buildPrompt, closeEnough, MARGIN, NO_ANSWER, SYSTEM } from "../src/rag.js";
 
-const [base = "http://localhost:3000", out = "site"] = process.argv.slice(2);
+const [base = "http://localhost:3000", out = "site", meaningUrl] = process.argv.slice(2);
 const here = new URL(".", import.meta.url).pathname;
 mkdirSync(out, { recursive: true });
 
-async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(new URL(path, base), { headers: { "content-type": "application/json" }, ...init });
+async function api<T>(path: string, init?: RequestInit, at = base): Promise<T> {
+  const res = await fetch(new URL(path, at), { headers: { "content-type": "application/json" }, ...init });
   if (!res.ok) throw new Error(`${path}: ${res.status} ${await res.text()}`);
   return (await res.json()) as T;
 }
@@ -34,10 +35,12 @@ const QUERIES = [
 
 async function main() {
   const docs = JSON.parse(readFileSync(join(here, "docs.json"), "utf8")) as { title: string; text: string }[];
-  const before = await api<{ documents: { title: string }[] }>("/api/documents");
-  for (const doc of docs) {
-    if (before.documents.some((d) => d.title === doc.title)) continue;
-    await api("/api/documents", { method: "POST", body: JSON.stringify(doc) });
+  for (const at of meaningUrl ? [base, meaningUrl] : [base]) {
+    const before = await api<{ documents: { title: string }[] }>("/api/documents", undefined, at);
+    for (const doc of docs) {
+      if (before.documents.some((d) => d.title === doc.title)) continue;
+      await api("/api/documents", { method: "POST", body: JSON.stringify(doc) }, at);
+    }
   }
 
   const info = await api<{ answers: boolean; embeddings: string; maxDistance: number }>("/api/info");
@@ -76,7 +79,15 @@ async function main() {
     });
   }
 
+  const words = await scoreApp(base);
+  console.log(`\nMatching words\n${report(words)}`);
+  const meaning = meaningUrl ? { model: process.env.EMBEDDING_MODEL ?? "a model", ...(await scoreApp(meaningUrl)) } : null;
+  if (meaning) console.log(`\nMatching meaning, ${meaning.model}\n${report(meaning)}`);
+  // If a model that knows what words mean can't beat counting them, something is wired wrong.
+  if (meaning && meaning.first <= words.first) throw new Error("Model embeddings did no better than word matching");
+
   const data = {
+    scores: { words, meaning },
     built: new Date().toISOString(),
     maxDistance: info.maxDistance,
     margin: MARGIN,

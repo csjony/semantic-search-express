@@ -20,10 +20,15 @@
       <section class="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
         <div class="mb-3 flex items-center justify-between">
           <h2 class="font-semibold">Library</h2>
-          <span id="lib-count" class="text-xs text-slate-500"></span>
+          <span id="lib-count" class="text-xs text-slate-600"></span>
         </div>
         <ul id="library" class="space-y-1"></ul>
-        <p id="lib-empty" class="hidden text-sm text-slate-500">No documents yet. Add one below.</p>
+        <div id="library-lock" class="mt-3 hidden">
+          <label class="block text-xs font-medium text-slate-600" for="library-key">Library key, needed to add or remove documents</label>
+          <input id="library-key" type="password" autocomplete="off"
+            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-700">
+        </div>
+        <p id="lib-empty" class="hidden text-sm text-slate-600">No documents yet. Add one below.</p>
       </section>
 
       <section class="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
@@ -57,7 +62,7 @@
         </form>
         <div class="mt-3 flex flex-wrap items-center gap-2 text-sm">
           <span class="text-slate-500">Search in</span>
-          <select id="scope" class="rounded-lg border border-slate-300 px-2 py-1 text-sm">
+          <select id="scope" aria-label="Search in" class="rounded-lg border border-slate-300 px-2 py-1 text-sm">
             <option value="">All documents</option>
           </select>
           <span id="ask-note" class="text-slate-500"></span>
@@ -72,14 +77,14 @@
       <p id="error" class="hidden rounded-lg bg-rose-50 p-3 text-sm text-rose-800 ring-1 ring-rose-200" role="alert"></p>
 
       <section>
-        <p id="summary" class="mb-2 text-sm text-slate-500"></p>
+        <p id="summary" class="mb-2 text-sm text-slate-600"></p>
         <ol id="results" class="space-y-3"></ol>
       </section>
 
       <section id="viewer" class="hidden rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
         <div class="mb-3 flex items-center gap-2">
           <h2 id="viewer-title" class="font-semibold"></h2>
-          <span id="viewer-meta" class="text-sm text-slate-500"></span>
+          <span id="viewer-meta" class="text-sm text-slate-600"></span>
           <button id="viewer-close" class="ml-auto rounded-lg px-3 py-1 text-sm ring-1 ring-slate-300 hover:bg-slate-50">Close</button>
         </div>
         <ol id="viewer-chunks" class="space-y-3"></ol>

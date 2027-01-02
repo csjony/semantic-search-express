@@ -56,6 +56,7 @@ aside li button.used { font-weight: 650; } aside li button.used::after { content
 
 .under { max-width: 1120px; margin: 34px auto 0; padding: 28px 0 0; border-top: 1px solid var(--line); }
 .how { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; padding: 0; list-style: none; margin-bottom: 22px; }
+.under .fine + h2 { margin-top: 34px; }
 .under details { border-top: 1px solid var(--line); padding: 12px 0; }
 .under details p { margin: 10px 0; color: var(--muted); }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 0.84rem/1.6 ui-monospace, Menlo, Consolas, monospace; background: #fff; border-radius: 12px; padding: 16px; max-height: 420px; overflow: auto; }

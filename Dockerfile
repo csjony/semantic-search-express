@@ -14,4 +14,5 @@ COPY --from=build --chown=node:node /app/public ./public
 COPY --chown=node:node package.json ./
 USER node
 EXPOSE 3000
+HEALTHCHECK --interval=5s --timeout=3s --start-period=5s CMD wget -q -O /dev/null http://127.0.0.1:3000/healthz || exit 1
 CMD ["node", "dist/server.js"]

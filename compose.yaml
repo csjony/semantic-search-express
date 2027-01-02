@@ -31,6 +31,9 @@ services:
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_MODEL: ${LLM_MODEL:-}
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-}
+      WRITE_TOKEN: ${WRITE_TOKEN:-}
+    # The app exits if ChromaDB isn't up yet, and comes back until it is.
+    restart: unless-stopped
     depends_on: [chroma]
 
 volumes:

@@ -5,8 +5,10 @@ let info = { answers: false, embeddings: "gateway", maxDistance: 0.8 };
 let documents = [];
 
 async function api(path, options = {}) {
-  const res = await fetch(path, { headers: { "Content-Type": "application/json" }, ...options });
-  const body = res.status === 204 ? null : await res.json();
+  const key = $("library-key").value;
+  const headers = { "Content-Type": "application/json", ...(options.method && key ? { Authorization: `Bearer ${key}` } : {}) };
+  const res = await fetch(path, { headers, ...options });
+  const body = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok) throw new Error(body?.issues?.join(" ") || body?.error || "Request failed");
   return body;
 }
@@ -52,10 +54,10 @@ function resultItem(r, i, terms, cited) {
   const open = el("button", "font-medium text-cyan-900 hover:underline", r.title);
   open.type = "button";
   open.addEventListener("click", () => openDocument(r.docId, r.chunk));
-  head.append(open, el("span", "text-slate-500", `part ${r.chunk + 1}`));
+  head.append(open, el("span", "text-slate-600", `part ${r.chunk + 1}`));
   if (cited) head.append(el("span", "rounded-full bg-emerald-50 px-2 py-0.5 text-xs text-emerald-700 ring-1 ring-emerald-200", "cited"));
   if (r.distance > info.maxDistance) head.append(el("span", "rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600", "too far to cite"));
-  const score = el("span", "ml-auto flex items-center gap-2 text-xs text-slate-500");
+  const score = el("span", "ml-auto flex items-center gap-2 text-xs text-slate-600");
   const meter = el("meter", "h-2 w-24");
   meter.min = 0; meter.max = 100; meter.low = 20; meter.high = 50; meter.optimum = 100;
   meter.value = relevance(r.distance);
@@ -107,10 +109,9 @@ $("ask-form").addEventListener("submit", async (e) => {
       const { results } = await api(`/api/search?${params}`);
       showResults(results, q);
     } else {
-      const res = await api("/api/ask", { method: "POST", body: JSON.stringify({ question: q }) });
+      const res = await api("/api/ask", { method: "POST", body: JSON.stringify({ question: q, ...(doc ? { doc } : {}) }) });
       showAnswer(res.answer);
-      const cited = new Set([...res.answer.matchAll(/\[(\d+)\]/g)].map((m) => Number(m[1])));
-      showResults(res.sources, q, cited);
+      showResults(res.sources, q, new Set(res.cited));
     }
   } catch (err) {
     showError(err.message);
@@ -125,7 +126,7 @@ async function openDocument(id, focus) {
     $("viewer-chunks").replaceChildren(
       ...doc.chunks.map((c) => {
         const li = el("li", `rounded-lg p-3 ring-1 ${c.index === focus ? "bg-amber-50 ring-amber-300" : "ring-slate-200"}`);
-        li.append(el("div", "mb-1 text-xs font-medium text-slate-500", `Part ${c.index + 1} · ${c.text.length} characters`));
+        li.append(el("div", "mb-1 text-xs font-medium text-slate-600", `Part ${c.index + 1} · ${c.text.length} characters`));
         li.append(el("p", "whitespace-pre-wrap text-sm leading-relaxed", c.text));
         return li;
       }),
@@ -159,9 +160,9 @@ async function loadLibrary() {
       const open = el("button", "min-w-0 flex-1 text-left");
       open.type = "button";
       open.append(el("span", "block truncate text-sm font-medium", d.title));
-      open.append(el("span", "block text-xs text-slate-500", `${d.chunks} part${d.chunks === 1 ? "" : "s"} · ${(d.characters / 1000).toFixed(1)}k characters`));
+      open.append(el("span", "block text-xs text-slate-600", `${d.chunks} part${d.chunks === 1 ? "" : "s"} · ${(d.characters / 1000).toFixed(1)}k characters`));
       open.addEventListener("click", () => openDocument(d.id));
-      const del = el("button", "rounded px-2 py-1 text-xs text-slate-400 opacity-0 hover:bg-rose-50 hover:text-rose-700 focus:opacity-100 group-hover:opacity-100", "Remove");
+      const del = el("button", "rounded px-2 py-1 text-xs text-slate-600 hover:bg-rose-50 hover:text-rose-700", "Remove");
       del.type = "button";
       del.setAttribute("aria-label", `Remove ${d.title}`);
       del.addEventListener("click", () => removeDocument(d));
@@ -204,6 +205,7 @@ $("doc-form").addEventListener("submit", async (e) => {
 async function start() {
   info = await api("/api/info");
   $("mode").textContent = info.embeddings === "local" ? "Offline word-hash embeddings" : "Model embeddings";
+  $("library-lock").classList.toggle("hidden", !info.locked);
   $("ask-button").disabled = !info.answers;
   $("ask-note").textContent = info.answers ? "" : "Answers are off: no model is configured.";
   await loadLibrary();

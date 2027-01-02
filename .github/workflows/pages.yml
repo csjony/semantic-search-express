@@ -25,6 +25,7 @@ jobs:
         timeout-minutes: 15
         run: |
           docker compose --profile ollama up -d ollama
+          docker compose exec -T ollama ollama pull all-minilm
           docker compose exec -T ollama ollama pull qwen2.5:7b
           echo "ready=1" >> "$GITHUB_OUTPUT"
       - name: Start the app and ChromaDB (offline embeddings, no API key)
@@ -37,23 +38,32 @@ jobs:
           sleep 8
           docker compose up -d --build app
           for i in $(seq 1 60); do curl -fs localhost:3000/healthz && break; sleep 2; done
+      - name: Start a second copy that searches with a model's embeddings
+        if: steps.model.outputs.ready == '1'
+        run: |
+          docker compose run -d --name meaning -p 3001:3000 -e EMBEDDINGS=gateway -e EMBEDDING_MODEL=all-minilm \
+            -e LLM_BASE_URL=http://ollama:11434/v1 -e LLM_API_KEY=ollama -e CHROMA_COLLECTION=meaning app
+          for i in $(seq 1 60); do curl -fs localhost:3001/healthz && break; sleep 2; done
       - uses: actions/setup-node@v5
         with:
           node-version: 22
       - name: Load the sample documents and build the page from the app's answers
         env:
           LLM_MODEL: ${{ steps.model.outputs.ready == '1' && 'qwen2.5:7b' || '' }}
-        run: npx --yes tsx@4 demo/build.ts http://localhost:3000 site
+          EMBEDDING_MODEL: all-minilm
+        run: |
+          npm ci
+          npx tsx demo/build.ts http://localhost:3000 site ${{ steps.model.outputs.ready == '1' && 'http://localhost:3001' || '' }}
       - name: Check the page in a browser and take screenshots
         run: |
-          npm i --no-save playwright@1.63.0
+          npm i --no-save playwright@1.63.0 axe-core@4
           npx playwright install --with-deps chromium
           mkdir -p site/shots
           (cd site && python3 -m http.server 8080 > /dev/null 2>&1 &)
           sleep 1
           node .github/scripts/shots.mjs http://localhost:3000 http://localhost:8080/ site/shots
       - if: failure()
-        run: docker compose logs --tail 60
+        run: docker compose logs --tail 60; docker logs --tail 60 meaning
       - name: Publish to GitHub Pages
         if: github.ref == 'refs/heads/main'
         run: |

@@ -22,6 +22,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm audit --audit-level=high
       - run: npm run typecheck
       - name: Wait for ChromaDB
         run: for i in $(seq 1 30); do curl -sf localhost:8000/api/v2/heartbeat && exit 0; sleep 2; done; exit 1
@@ -33,4 +34,18 @@ jobs:
     needs: test
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t semantic-search-express .
+      - name: Run the whole stack, add a document and find it
+        env:
+          WRITE_TOKEN: a-key-for-this-build
+        run: |
+          docker compose up -d --build --wait --wait-timeout 120
+          api() { curl -fsS -H 'Content-Type: application/json' "$@"; }
+          api localhost:3000/api/documents -H "Authorization: Bearer $WRITE_TOKEN" -d '{"title":"Refunds","text":"Refunds take 5 to 10 working days."}'
+          api 'localhost:3000/api/search?q=refund+days' | grep -q '"title":"Refunds"'
+          [ "$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"title":"x","text":"y"}' localhost:3000/api/documents)" = 401 ]
+          # Documents outlive the containers.
+          docker compose down
+          docker compose up -d --wait --wait-timeout 120
+          api 'localhost:3000/api/search?q=refund+days' | grep -q '"title":"Refunds"'
+      - if: failure()
+        run: docker compose logs --tail 60

@@ -9,7 +9,9 @@ const STOP_WORDS = new Set(
   ("a about after all also am an and any are as at be been before but by can could did do does doing " +
     "for from had has have how i if in into is it its just me my no not of on or our out over so some " +
     "than that the their them then there these they this to too up us was we were what when where which " +
-    "while who why will with would you your").split(" "),
+    "while who why will with would you your " +
+    // What is left of "don't" and "isn't" once the apostrophe and the rest are dropped.
+    "ain aren couldn didn doesn don hadn hasn haven isn shouldn wasn weren won wouldn").split(" "),
 );
 function stem(word) {
   if (word.length > 4 && word.endsWith("ies")) return `${word.slice(0, -3)}y`;
@@ -19,7 +21,8 @@ function stem(word) {
   return word;
 }
 function terms(text) {
-  const words = (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter((w) => !STOP_WORDS.has(w)).map(stem);
+  const whole = text.toLowerCase().replace(/['\u2019](?:s|t|d|m|re|ve|ll)(?!\p{L})/gu, "");
+  const words = (whole.match(/[\p{L}\p{N}]+/gu) ?? []).filter((w) => !STOP_WORDS.has(w)).map(stem);
   return [...words, ...words.slice(1).map((w, i) => `${words[i]} ${w}`)];
 }
 const enc = new TextEncoder();
@@ -60,9 +63,8 @@ async function search(q, limit = 5) {
     .slice(0, limit);
 }
 
-const STOP_MARK = STOP_WORDS;
 function marked(text, q) {
-  const wanted = new Set((q.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter((w) => !STOP_MARK.has(w)).map(stem));
+  const wanted = new Set(terms(q).filter((t) => !t.includes(" ")));
   return esc(text).replace(/[\p{L}\p{N}]+/gu, (w) => (wanted.has(stem(w.toLowerCase())) ? `<mark>${w}</mark>` : w));
 }
 
@@ -144,6 +146,20 @@ async function check() {
   document.body.dataset.parity = `${passed}/${data.searches.length}`;
 }
 
+/** How often each way of searching found the right page, on questions written for the help pages. */
+function showScores() {
+  const { words, meaning } = data.scores;
+  const ways = [["Matching words", words], ...(meaning ? [[`Matching meaning (${meaning.model})`, meaning]] : [])];
+  $("scores").innerHTML = ways
+    .map(([name, s]) => `<tr><th scope="row">${esc(name)}</th><td>${s.first} of ${s.answerable}</td><td>${s.amongSources} of ${s.answerable}</td><td>${s.noSource} of ${s.unanswerable}</td></tr>`)
+    .join("");
+  const tick = (row) => `<td class="${row.ok ? "ok" : "bad"}">${row.ok ? "✓" : "✗"} ${esc(row.found ?? "no source")}</td>`;
+  $("score-head").innerHTML = `<th>Question</th><th>Answered on</th>${ways.map(([name]) => `<th>${esc(name)}</th>`).join("")}`;
+  $("score-rows").innerHTML = words.rows
+    .map((r, i) => `<tr><td>${esc(r.q)}</td><td>${esc(r.page ?? "no page")}</td>${ways.map(([, s]) => tick(s.rows[i])).join("")}</tr>`)
+    .join("");
+}
+
 async function main() {
   data = await (await fetch("data.json")).json();
   for (const d of data.documents) {
@@ -152,6 +168,7 @@ async function main() {
       index.push({ docId: d.id, title: d.title, chunk: j, text, vector: await embed(`${d.title}\n${text}`) });
     }
   }
+  showScores();
   $("samples").innerHTML = data.searches.map((s) => `<button type="button">${esc(s.q)}</button>`).join("");
   $("library").innerHTML = data.documents.map((d) => `<li><button type="button" data-doc="${d.id}">${esc(d.title)}</button></li>`).join("");
   $("samples").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) run(b.textContent); });

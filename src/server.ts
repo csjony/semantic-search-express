@@ -8,7 +8,7 @@ import { DocumentStore } from "./store.js";
 
 const config = loadConfig();
 const gateway = config.LLM_BASE_URL
-  ? new OpenAI({ baseURL: config.LLM_BASE_URL, apiKey: config.LLM_API_KEY ?? "unused" })
+  ? new OpenAI({ baseURL: config.LLM_BASE_URL, apiKey: config.LLM_API_KEY ?? "unused", timeout: 60_000 })
   : null;
 
 const embedder =
@@ -19,7 +19,15 @@ const chat = gateway && config.LLM_MODEL ? new GatewayChat(gateway, config.LLM_M
 
 const maxDistance = config.MAX_DISTANCE ?? (config.EMBEDDINGS === "local" ? 0.88 : 0.8);
 
-const server = createApp({ store, chat, maxDistance, embeddings: config.EMBEDDINGS }).listen(config.PORT, () => {
+const server = createApp({
+  store,
+  chat,
+  maxDistance,
+  embeddings: config.EMBEDDINGS,
+  writeToken: config.WRITE_TOKEN,
+  trustedProxies: config.TRUSTED_PROXIES,
+}).listen(config.PORT, () => {
+  if (!config.WRITE_TOKEN) console.warn(JSON.stringify({ event: "library_open", note: "WRITE_TOKEN is not set: anyone can add and remove documents" }));
   console.log(JSON.stringify({ event: "listening", port: config.PORT, embeddings: config.EMBEDDINGS, answers: !!chat }));
 });
 

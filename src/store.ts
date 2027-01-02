@@ -19,7 +19,7 @@ export interface DocumentInfo {
   addedAt: string;
 }
 
-type ChunkMeta = { doc_id: string; title: string; chunk: number; added_at?: string };
+type ChunkMeta = { doc_id: string; title: string; chunk: number; characters: number; added_at: string };
 
 /** Documents in ChromaDB, one record per chunk, with cosine distance. */
 export class DocumentStore {
@@ -34,7 +34,17 @@ export class DocumentStore {
       configuration: { hnsw: { space: "cosine" } },
       // Embeddings are always passed in, so Chroma never embeds on its own.
       embeddingFunction: null,
+      metadata: { embedder: embedder.id },
     });
+    // An existing collection keeps the metadata it was made with. Searching it with another model's
+    // vectors gives an error at best, and at worst confident nonsense.
+    const made = collection.metadata?.embedder;
+    if (made !== undefined && made !== embedder.id) {
+      throw new Error(
+        `The collection "${name}" holds embeddings from ${made}, not ${embedder.id}. ` +
+          "Set CHROMA_COLLECTION to a new name and add the documents again.",
+      );
+    }
     return new DocumentStore(collection, embedder);
   }
 
@@ -48,7 +58,7 @@ export class DocumentStore {
       ids: chunks.map((c) => `${id}:${c.index}`),
       embeddings,
       documents: chunks.map((c) => c.text),
-      metadatas: chunks.map((c) => ({ doc_id: id, title, chunk: c.index, added_at: addedAt }) satisfies ChunkMeta),
+      metadatas: chunks.map((c) => ({ doc_id: id, title, chunk: c.index, characters: c.text.length, added_at: addedAt }) satisfies ChunkMeta),
     });
     return { id, chunks: chunks.length };
   }
@@ -57,22 +67,22 @@ export class DocumentStore {
     await this.collection.delete({ where: { doc_id: id } });
   }
 
-  /** Every document, newest first. Reads chunk metadata only, which suits a library of
-   * thousands of chunks; a bigger one would keep documents in their own table. */
+  /** Every document, newest first. Reads the metadata of every chunk, not its text, which suits a
+   * library of thousands of chunks; a bigger one would keep documents in their own table. */
   async listDocuments(): Promise<DocumentInfo[]> {
-    const res = await this.collection.get<ChunkMeta>({ include: ["metadatas", "documents"] });
+    const res = await this.collection.get<ChunkMeta>({ include: ["metadatas"] });
     const docs = new Map<string, DocumentInfo>();
-    res.metadatas.forEach((meta, i) => {
+    res.metadatas.forEach((meta) => {
       if (!meta) return;
       const doc = docs.get(meta.doc_id) ?? {
         id: meta.doc_id,
         title: meta.title,
         chunks: 0,
         characters: 0,
-        addedAt: meta.added_at ?? "",
+        addedAt: meta.added_at,
       };
       doc.chunks++;
-      doc.characters += res.documents[i]?.length ?? 0;
+      doc.characters += meta.characters;
       docs.set(meta.doc_id, doc);
     });
     return [...docs.values()].sort((a, b) => b.addedAt.localeCompare(a.addedAt) || a.title.localeCompare(b.title));

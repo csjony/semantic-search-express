@@ -14,6 +14,7 @@ describe("offline embedder", () => {
 
   it("drops common words and adds word pairs", () => {
     expect(terms("How long do refunds take?")).toEqual(["long", "refund", "take", "long refund", "refund take"]);
+    expect(terms("What's in the women's boots I don't wear?")).toEqual(terms("women boots wear"));
   });
 
   it("gives unit vectors, and closer vectors for shared words", async () => {

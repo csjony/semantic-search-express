@@ -3,7 +3,9 @@ import type { DocumentStore, Hit } from "./store.js";
 
 export interface Answer {
   answer: string;
-  sources: Pick<Hit, "docId" | "title" | "chunk" | "text" | "distance">[];
+  sources: Hit[];
+  /** The source numbers the answer cites, each one checked against the list above. */
+  cited: number[];
   grounded: boolean;
 }
 
@@ -45,6 +47,26 @@ export function buildPrompt(question: string, hits: Pick<Hit, "title" | "text">[
   return { system: SYSTEM, user: `Sources:\n\n${context}\n\nQuestion: ${question}` };
 }
 
+/**
+ * Keeps only citations that point at a source the model was given, and lists them. Models do
+ * write [7] when there were three sources, and a made-up citation is worse than none.
+ */
+export function checkCitations(answer: string, sources: number): { text: string; cited: number[] } {
+  const cited = new Set<number>();
+  const text = answer
+    // "[1, 2]" is as common as "[1][2]".
+    .replace(/\[(\d+(?:\s*,\s*\d+)+)\]/g, (_, list: string) => list.split(",").map((n) => `[${n.trim()}]`).join(""))
+    .replace(/\s*\[(\d+)\]/g, (match, n: string) => {
+      const ok = Number(n) >= 1 && Number(n) <= sources;
+      if (ok) cited.add(Number(n));
+      return ok ? match : "";
+    });
+  return { text: text.trim(), cited: [...cited].sort((a, b) => a - b) };
+}
+
+const plain = (s: string) => s.toLowerCase().replace(/[^a-z]/g, "");
+const saysNotFound = (answer: string) => plain(answer).startsWith(plain(NO_ANSWER));
+
 /** How much farther than the best match a passage may be and still count as a source. */
 export const MARGIN = 0.22;
 
@@ -54,23 +76,27 @@ export function closeEnough<T extends { distance: number }>(hits: T[], maxDistan
   return hits.filter((h) => h.distance <= maxDistance && h.distance <= best + MARGIN);
 }
 
-/** Retrieval-augmented answering: find the closest chunks, then answer only from them. */
+/**
+ * Retrieval-augmented answering: find the closest chunks, answer only from them, and show the
+ * answer only if it says where it came from.
+ */
 export async function answerQuestion(
-  store: DocumentStore,
+  store: Pick<DocumentStore, "search">,
   chat: Chat,
   question: string,
-  opts: { maxDistance: number; topK?: number },
+  opts: { maxDistance: number; topK?: number; docId?: string },
 ): Promise<Answer> {
-  const hits = closeEnough(await store.search(question, opts.topK ?? 5), opts.maxDistance);
+  const sources = closeEnough(await store.search(question, opts.topK ?? 5, opts.docId), opts.maxDistance);
   // Nothing relevant: don't ask the model, so it can't make something up.
-  if (hits.length === 0) return { answer: NO_ANSWER, sources: [], grounded: false };
+  if (sources.length === 0) return { answer: NO_ANSWER, sources: [], cited: [], grounded: false };
 
-  const prompt = buildPrompt(question, hits);
-  const answer = await chat.complete(prompt.system, prompt.user);
-  const grounded = answer !== "" && answer !== NO_ANSWER;
-  return {
-    answer: answer || NO_ANSWER,
-    sources: hits.map(({ docId, title, chunk, text, distance }) => ({ docId, title, chunk, text, distance })),
-    grounded,
-  };
+  const { system, user } = buildPrompt(question, sources);
+  for (const reminder of ["", "\n\nCite the number of the source each fact comes from, like [1]."]) {
+    const reply = await chat.complete(system, user + reminder);
+    if (saysNotFound(reply)) break;
+    const { text, cited } = checkCitations(reply, sources.length);
+    if (cited.length > 0) return { answer: text, sources, cited, grounded: true };
+    // No usable citation: ask once more, then treat it as no answer.
+  }
+  return { answer: NO_ANSWER, sources, cited: [], grounded: false };
 }

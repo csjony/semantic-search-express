@@ -34,6 +34,18 @@ describe("chunkText", () => {
     expect(chunks.map((c) => c.text).join(" ").match(/First part\./g)).toHaveLength(20);
   });
 
+  it("doesn't break prices, file names and addresses", () => {
+    const sentence = 'It costs 4.95 GBP; see .env, v1.2.3 and example.com/a?b=1 and index.ts first.';
+    const chunks = chunkText(Array(12).fill(sentence).join(" "));
+    expect(chunks.length).toBeGreaterThan(2);
+    for (const c of chunks) expect(c.text.replaceAll(sentence, "").trim()).toBe("");
+  });
+
+  it("splits Japanese at its own full stops, and never inside an emoji", () => {
+    for (const c of chunkText("日本語の文です。".repeat(100))) expect(c.text).toMatch(/^日.*。$/);
+    for (const c of chunkText("🏕".repeat(500), 101)) expect(c.text).toMatch(/^(🏕)+$/u);
+  });
+
   it("hard-splits a single word longer than the size", () => {
     expect(chunkText("x".repeat(1000), 400).length).toBe(3);
   });

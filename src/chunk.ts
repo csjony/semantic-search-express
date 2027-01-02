@@ -3,6 +3,9 @@ export interface Chunk {
   text: string;
 }
 
+// Knows that "4.95 GBP", ".env" and "example.com" don't end a sentence, and that "。" does.
+const sentencesOf = new Intl.Segmenter("en", { granularity: "sentence" });
+
 /**
  * Splits text into chunks of about `size` characters on paragraph and sentence
  * boundaries. When a long paragraph is split, the next chunk repeats the last sentence
@@ -15,28 +18,26 @@ export function chunkText(text: string, size = 320, overlap = 120): Chunk[] {
   const chunks: Chunk[] = [];
   let current = "";
   const flush = () => {
-    if (current) chunks.push({ index: chunks.length, text: current });
+    if (current.trim()) chunks.push({ index: chunks.length, text: current.trim() });
     current = "";
   };
 
   for (const paragraph of clean.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean)) {
+    if (current) current += " ";
     if (paragraph.length <= size) {
-      if (current && current.length + paragraph.length + 1 > size) flush();
-      current = current ? `${current} ${paragraph}` : paragraph;
+      if (current.length + paragraph.length > size) flush();
+      current += paragraph;
       continue;
     }
     // Too long on its own: split it into sentences, and any endless sentence into pieces.
-    const sentences = (paragraph.match(/[^.!?]+(?:[.!?]+["')\]]*(?:\s+|$)|[.!?]+(?=\S)|$)/g) ?? [paragraph])
-      .map((s) => s.trim())
-      .flatMap((s) => (s.length <= size ? [s] : hardSplit(s, size)))
-      .filter(Boolean);
+    // Each keeps the space after it, so putting them back together changes nothing.
     let last = "";
-    for (const sentence of sentences) {
-      if (current && current.length + sentence.length + 1 > size) {
+    for (const sentence of sentences(paragraph).flatMap((s) => hardSplit(s, size))) {
+      if (current && current.length + sentence.trim().length > size) {
         flush();
-        if (last && last.length <= overlap && last.length + sentence.length + 1 <= size + overlap) current = last;
+        if (last && last.length <= overlap && last.length + sentence.length <= size + overlap) current = last;
       }
-      current = current ? `${current} ${sentence}` : sentence;
+      current += sentence;
       last = sentence;
     }
   }
@@ -44,8 +45,31 @@ export function chunkText(text: string, size = 320, overlap = 120): Chunk[] {
   return chunks;
 }
 
+function sentences(paragraph: string): string[] {
+  const out: string[] = [];
+  let joined = "";
+  for (const { segment } of sentencesOf.segment(paragraph)) {
+    joined += segment;
+    // "example.com/a?b=1": a sentence that ends with no space after it hasn't ended, except in
+    // languages that don't put one there.
+    if (/[\s。！？]$/u.test(segment)) {
+      out.push(joined);
+      joined = "";
+    }
+  }
+  return joined ? [...out, joined] : out;
+}
+
+/** Cuts an endless sentence at spaces, or anywhere but inside a character when it has none. */
 function hardSplit(s: string, size: number): string[] {
   const out: string[] = [];
-  for (let i = 0; i < s.length; i += size) out.push(s.slice(i, i + size).trim());
-  return out;
+  let rest = s;
+  while (rest.trimEnd().length > size) {
+    const space = rest.lastIndexOf(" ", size - 1) + 1;
+    let cut = space > size / 2 ? space : size;
+    if (/[\uD800-\uDBFF]/.test(rest[cut - 1]!)) cut--;
+    out.push(rest.slice(0, cut));
+    rest = rest.slice(cut);
+  }
+  return [...out, rest];
 }

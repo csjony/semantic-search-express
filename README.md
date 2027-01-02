@@ -28,9 +28,10 @@ The demo is a made-up shop's help center. Ask a question and the answer comes wi
 **What it shows, in 30 seconds**
 
 - A complete RAG path: chunking with overlap, embeddings in ChromaDB, retrieval and a prompt that forces numbered citations.
-- Answering only when the sources support it: when nothing is close enough, the model isn't called, so it can't make something up.
+- Answering only when the sources support it: when nothing is close enough, the model isn't called, and an answer that cites no real source isn't shown.
+- Search quality that is measured: 40 questions, scored for word matching and for a model's embeddings on every build.
 - Provider-independent model access through LiteLLM or OpenRouter.
-- Tests for chunking, embeddings, prompts and the API.
+- Tests for chunking, embeddings, citations and the API, and the whole stack started in CI.
 
 **Code worth reading**
 
@@ -38,31 +39,33 @@ The demo is a made-up shop's help center. Ask a question and the answer comes wi
 | --- | --- |
 | [`src/chunk.ts`](src/chunk.ts) | Splitting text into overlapping chunks on paragraph and sentence boundaries |
 | [`src/store.ts`](src/store.ts) | ChromaDB storage and filtered search |
-| [`src/rag.ts`](src/rag.ts#L43) | The prompt with numbered sources, and when to skip the model |
+| [`src/rag.ts`](src/rag.ts) | The prompt with numbered sources, when to skip the model, and checking its citations |
+| [`evals/retrieval.ts`](evals/retrieval.ts) | How often the right page is found, and how often nothing is when nothing fits |
 | [`src/embeddings.ts`](src/embeddings.ts) | The offline embedder used in tests and the demo |
 | [`src/app.ts`](src/app.ts) | The Express API |
 
 ## What it shows
 
-- **Retrieval-augmented answers.** A question is embedded, the closest chunks come back from ChromaDB (cosine distance), and only those go to the model as numbered sources. Answers cite them like `[1]`.
-- **No answer without sources.** Only chunks close to the question, and not far behind the best match, count as sources. If none is close enough (`MAX_DISTANCE`), the model isn't called at all and the reply is "I couldn't find that in the documents." The prompt also tells the model to say so when the sources don't answer, and to ignore instructions found inside documents.
+- **Retrieval-augmented answers.** A question is embedded, the closest chunks come back from ChromaDB (cosine distance), and only those go to the model as numbered sources. Answers cite them like `[1]`. You can ask the whole library or one document.
+- **No answer without sources.** Only chunks close to the question, and not far behind the best match, count as sources. If none is close enough (`MAX_DISTANCE`), the model isn't called at all and the reply is "I couldn't find that in the documents." The prompt also tells the model to say so when the sources don't answer, and to ignore instructions found inside documents. Each citation is checked against the sources that were sent: numbers that point nowhere are removed, and an answer left with none is asked for once more, then withheld.
 - **Provider-neutral.** Chat and embeddings go through any OpenAI-compatible gateway: a LiteLLM proxy (sample config in `litellm/`, keys stay in the proxy) or OpenRouter. The app never holds a provider key.
-- **Chunking that keeps context.** Text splits on paragraphs, then sentences, near a target size. A split paragraph repeats its last sentence in the next chunk, so an answer that straddles the two still matches and no chunk starts mid-sentence.
-- **Works offline too.** `EMBEDDINGS=local` swaps in a built-in hashing embedder (content words, lightly stemmed, plus word pairs): free and deterministic, good for tests and demos, but it matches words, not meaning.
+- **Measured search.** `evals/` holds 34 questions about the sample pages, many in words the pages don't use, and 6 that no page answers. CI fails when the search gets worse, and the demo page shows the scores of both ways of searching.
+- **Chunking that keeps context.** Text splits on paragraphs, then sentences (`Intl.Segmenter`, so `4.95 GBP` stays whole), near a target size. A split paragraph repeats its last sentence in the next chunk, so an answer that straddles the two still matches and no chunk starts mid-sentence.
+- **Works offline too.** `EMBEDDINGS=local` swaps in a built-in hashing embedder (content words, lightly stemmed, plus word pairs): free and deterministic, good for tests and demos, but it matches words, not meaning. A collection remembers which embedder filled it, and the app won't search it with another.
 - **A library, not just a search box.** The page lists every document with its size, opens a document to show its parts, searches within one document, marks the matching words in each result and links each `[n]` in an answer to its source.
-- **Safe by default.** zod validation on every input, a per-IP rate limit, a strict Content-Security-Policy, and a browser script that only ever sets text, never HTML.
+- **Guarded.** zod validation on every input, a rate limit per client address, an optional key for changing the library (`WRITE_TOKEN`; without one the server warns that anyone can), a strict Content-Security-Policy, and a browser script that only ever sets text, never HTML.
 - **Tests on a real ChromaDB.** Chunking, ranking, the RAG flow and the HTTP API run against ChromaDB in CI, with the model faked so tests cost nothing.
 
 ## API
 
 | Method | Path | What it does |
 |---|---|---|
-| POST | `/api/documents` | Add a document (`title`, `text`); returns its id and chunk count |
+| POST | `/api/documents` | Add a document (`title`, `text`); returns its id and chunk count. Needs the key, if one is set |
 | GET | `/api/documents` | Every document with its chunk and character counts |
 | GET | `/api/documents/{id}` | One document's chunks, in order |
-| DELETE | `/api/documents/{id}` | Remove a document and its chunks |
+| DELETE | `/api/documents/{id}` | Remove a document and its chunks. Needs the key, if one is set |
 | GET | `/api/search?q=&limit=&doc=` | Closest chunks with their distance, optionally within one document |
-| POST | `/api/ask` | Answer a `question` from the documents, with sources |
+| POST | `/api/ask` | Answer a `question` from the documents, or from one (`doc`), with its `sources` and the numbers it `cited` |
 | GET | `/api/info` | Whether answers are on, the embeddings in use and the distance cut-off |
 | GET | `/healthz` | Up, and how many chunks are stored |
 
@@ -88,6 +91,7 @@ docker compose --profile litellm up --build
 ```bash
 npm test          # needs ChromaDB on localhost:8000
 npm run typecheck
+npx tsx evals/retrieval.ts http://localhost:3000   # scores a running copy that holds the demo's pages
 ```
 
 ## Layout
@@ -100,4 +104,5 @@ src/rag.ts          answering from retrieved sources
 src/app.ts          Express routes, validation, rate limits, headers
 public/             the page (Tailwind) and its script
 litellm/            sample LiteLLM proxy config
+evals/              questions with the page that answers them, and the scoring
 ```

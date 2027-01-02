@@ -16,6 +16,13 @@ const schema = z.object({
   // "local" uses a built-in hashing embedder: no API calls, good for tests and demos.
   EMBEDDINGS: z.enum(["gateway", "local"]).default("gateway"),
 
+  // With a token set, adding and removing documents needs it ("Authorization: Bearer ...").
+  // Without one, anyone who can reach the app can change the library.
+  WRITE_TOKEN: z.string().min(16).optional(),
+  // How many proxies of yours are in front of the app. Zero means clients connect directly, and
+  // the address in X-Forwarded-For, which they can write themselves, is ignored.
+  TRUSTED_PROXIES: z.coerce.number().int().min(0).default(0),
+
   // Chunks farther than this from the question don't count as an answer source. Left unset,
   // it's 0.8 for a model's embeddings and 0.88 for the word-matching local ones, whose
   // distances run higher because a short question shares few words with any passage.
